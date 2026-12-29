@@ -1,0 +1,43 @@
+{
+  // Type-checks the whole application (tsconfig.json only covers app/layout.tsx and app/page.tsx).
+  // Used by scripts/typecheck-ratchet.mjs: the error count per file and code may only go down
+  // Not covered: prisma/seed.ts, seed-auth.ts, seed-users-fix.ts, scripts/*.ts (but for the ones in `include` and what they import) and the tool configs
+  // (vitest / playwright / tailwind / prisma), which are not on the production path.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "include": [
+    "scripts/typecheck/next-shim.d.ts",
+    "types/**/*.d.ts",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "lib/**/*.ts",
+    "lib/**/*.tsx",
+    "contexts/**/*.ts",
+    "contexts/**/*.tsx",
+    "hooks/**/*.ts",
+    "hooks/**/*.tsx",
+    "server.ts",
+    "worker.ts",
+    "proxy.ts",
+    "scripts/user-create.ts",
+    "scripts/user-role.ts",
+    "scripts/lib/create-user.ts",
+    "scripts/demo/seed-demo.ts",
+    "prisma/seed-credentials.ts",
+    "prisma/seed-news-feeds.ts",
+    "prisma/seed-news-register.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "lib/generated",
+    "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "types/test-globals.d.ts",
+    "app.backup.*"
+  ]
+}

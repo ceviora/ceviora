@@ -1,0 +1,16 @@
+name: Security contact request
+description: Ask the maintainers for a private channel (use this only if you cannot report privately through the Security tab)
+title: 'Security contact request'
+labels: [security]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not describe the vulnerability here: this issue is public. First try the **Security** tab of this repository and choose **Report a vulnerability** (see SECURITY.md). If that button is not there, tick the box below and submit. The maintainers will arrange a private channel. This form has no text field on purpose.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I would like to report a security problem privately. I have not put any details in this issue.
+          required: true

@@ -1,0 +1,53 @@
+{
+  "note": "Fetched verbatim (not edited) with the User's approval on 2026-11-13. The files are used as they are.",
+  "files": [
+    {
+      "file": "core-js.LICENSE",
+      "url": "https://raw.githubusercontent.com/zloirock/core-js/v3.38.1/LICENSE",
+      "fetchedAt": "2026-11-13",
+      "sha256": "51aff0fa92ac49e01ce6ba0fed992b0a34f8afe15203dd5f38c43f9e88b0167b"
+    },
+    {
+      "file": "whatwg-fetch.LICENSE",
+      "url": "https://raw.githubusercontent.com/JakeChampion/fetch/main/LICENSE",
+      "fetchedAt": "2026-11-13",
+      "sha256": "c887d1c97797646dbb216925ab44a93c6b3e7f03bbe6ef6e0f92b8b8ade63014"
+    },
+    {
+      "file": "inter.LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/rsms/inter/master/LICENSE.txt",
+      "fetchedAt": "2026-11-13",
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+    },
+    {
+      "file": "spdx/BSD-2-Clause.txt",
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/BSD-2-Clause.txt",
+      "fetchedAt": "2026-11-13",
+      "sha256": "f32fb3b417a194167cfad068223fc975ba96c5960513a10f66a3c28720aec1df"
+    },
+    {
+      "file": "spdx/ISC.txt",
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/ISC.txt",
+      "fetchedAt": "2026-11-13",
+      "sha256": "521c6f0ed8e64736684f89843d16a4df6b4b7449acbcfc6ca6630a3037ca8c53"
+    },
+    {
+      "file": "spdx/LGPL-3.0-or-later.txt",
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/LGPL-3.0-or-later.txt",
+      "fetchedAt": "2026-11-13",
+      "sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+    },
+    {
+      "file": "spdx/MIT.txt",
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/MIT.txt",
+      "fetchedAt": "2026-11-13",
+      "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
+    },
+    {
+      "file": "spdx/Unlicense.txt",
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/Unlicense.txt",
+      "fetchedAt": "2026-11-13",
+      "sha256": "0bdebfeda07d45dada625ae1317c6f833186e798b171d0db640bcf32e92a8240"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "tiledesk-server-2026-05",
+  "title": "@tiledesk/tiledesk-server compromise (May 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-05-19T15:00:00Z",
+    "end": "2026-05-24T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@tiledesk/tiledesk-server@2.18.10",
+      "@tiledesk/tiledesk-server@2.18.11",
+      "@tiledesk/tiledesk-server@2.18.12",
+      "@tiledesk/tiledesk-server@2.18.6",
+      "@tiledesk/tiledesk-server@2.18.7",
+      "@tiledesk/tiledesk-server@2.18.9"
+    ],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Take @tiledesk/tiledesk-server 2.18.5, or 2.18.16 or later, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine. If a workflow file of the package ran in a repository of yours, treat its runner the same way."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://registry.npmjs.org/@tiledesk%2ftiledesk-server",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-4228",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: no statement of the owner was found. The list is what OSV lists as malicious, compared with the versions that are gone from the registry.",
+    "OSV describes version 2.18.12 only: its malicious code is in a GitHub Actions workflow file inside the package, and OSV says that it runs in CI that builds a Docker image with this version. What the other versions contain was not checked.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "variants.readsRunnerMemory is false because OSV speaks of the environment of every process on the runner, not of its memory. If the workflow ran, rotate every secret of the repository.",
+    "variants.wiper is false because no source used here reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["MAL-2026-4228"]
+}

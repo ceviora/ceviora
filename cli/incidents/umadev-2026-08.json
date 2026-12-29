@@ -1,0 +1,84 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "umadev-2026-08",
+  "title": "umadev and @umacloud packages compromise (August 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-08-04T13:00:00Z",
+    "end": "2026-08-06T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@umacloud/cli-darwin-arm64@1.0.74",
+      "@umacloud/cli-darwin-x64@1.0.74",
+      "@umacloud/cli-linux-arm64@1.0.74",
+      "@umacloud/cli-linux-musl-arm64@1.0.74",
+      "@umacloud/cli-linux-musl-x64@1.0.74",
+      "@umacloud/cli-linux-x64@1.0.74",
+      "@umacloud/cli-win32-x64@1.0.74",
+      "@umacloud/knowledge@1.0.74",
+      "umadev@1.0.74"
+    ]
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": true,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Do not revoke a GitHub token yet. Take the machine off the network, then stop and remove gh-token-monitor (look in ~/.local/bin, ~/.config, ~/.config/systemd/user and ~/Library/LaunchAgents): it runs a command of the attacker when a GitHub token it stole stops working. Revoke the tokens from another machine after that."
+    },
+    {
+      "text": "Take umadev 1.0.73, or its successor @umatech/umadev 1.1.0 or later, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/umacloud/umadev/issues/50",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/umacloud/umadev/pull/57",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-11989",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/jaredwray/cacheable/issues/1692",
+      "retrievedAt": "2026-12-29"
+    }
+  ],
+  "unverified": [
+    "period: the registry gives 13:18:05 UTC on August 4, 2026, and the maintainers confirmed on August 5 that the versions were gone. The exact time of the removal is not published.",
+    "What the versions read comes from OSV, not from the maintainers.",
+    "OSV places these versions in the same campaign as those of keyv. The analysis in the issue jaredwray/cacheable#1692 describes gh-token-monitor and a part that reads the memory of the runner.",
+    "That analysis was written by a researcher of a security company. The maintainer of keyv answered in the issue with a report of the clean-up, and did not speak of these two parts.",
+    "variants.wiper is true as a precaution: what the command of the attacker does is not known.",
+    "gh-token-monitor stops by itself after 24 hours, so not finding it does not mean that a machine was not hit."
+  ],
+  "advisories": ["MAL-2026-11989"]
+}

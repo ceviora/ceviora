@@ -1,0 +1,27 @@
+{
+  "//": "型検査専用（pnpm typecheck:server）。本番のビルドは scripts/build-server.mjs（esbuild）が行う。paths などは tsconfig.json を継承する。",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022"
+    ],
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "incremental": false,
+    "plugins": []
+  },
+  "include": [
+    "server.ts",
+    "worker.ts",
+    "types/**/*.d.ts",
+    "types/global.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next",
+    "dist",
+    "tests/**/*",
+    "**/*.test.*"
+  ]
+}

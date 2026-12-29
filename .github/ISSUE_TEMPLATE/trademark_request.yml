@@ -1,0 +1,23 @@
+name: Trademark request
+description: Ask for permission to use the Ceviora name or logos (see TRADEMARK.md)
+title: 'Trademark request: '
+labels: [trademark]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read TRADEMARK.md first: many uses need no permission. This issue is public, so do not include confidential information. If you need a private channel, say only that.
+  - type: input
+    id: who
+    attributes:
+      label: Who is asking
+      description: Your project, organization or name
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What you want to use, and how
+      description: The name or which logo, where it would appear, and for what. If you cannot say it in public, write only "private channel"
+    validations:
+      required: true

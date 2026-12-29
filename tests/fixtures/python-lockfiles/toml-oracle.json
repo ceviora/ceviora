@@ -1,0 +1,5560 @@
+[
+  {
+    "label": "table",
+    "text": "[a]\nb = 1\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": { "b": 1 } } }
+  },
+  {
+    "label": "dotted headers",
+    "text": "[a.b]\nc = 'x'\n[a.d]\ne = true\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": { "b": { "c": "x" }, "d": { "e": true } } } }
+  },
+  {
+    "label": "aot last element",
+    "text": "[[p]]\nname = 'one'\n[p.source]\nregistry = 'r'\n[[p]]\nname = 'two'\n[p.source]\ngit = 'g'\n",
+    "expect": "accept",
+    "tomli": {
+      "ok": {
+        "p": [
+          { "name": "one", "source": { "registry": "r" } },
+          { "name": "two", "source": { "git": "g" } }
+        ]
+      }
+    }
+  },
+  {
+    "label": "aot nested",
+    "text": "[[a.b]]\nx = 1\n[[a.b]]\nx = 2\n[a.b.c]\ny = 3\n",
+    "expect": "accept",
+    "tomli": {
+      "ok": { "a": { "b": [{ "x": 1 }, { "x": 2, "c": { "y": 3 } }] } }
+    }
+  },
+  {
+    "label": "comments and CRLF",
+    "text": "# top\r\na = 1 # trailing\r\n\r\n[t] # header comment\r\nb = 'x#y'\r\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": 1, "t": { "b": "x#y" } } }
+  },
+  {
+    "label": "quoted key with dot",
+    "text": "[d]\n\"zope.interface\" = \">=5\"\n\"\" = 1\n",
+    "expect": "accept",
+    "tomli": { "ok": { "d": { "zope.interface": ">=5", "": 1 } } }
+  },
+  {
+    "label": "string escapes",
+    "text": "a = \"q\\\" b\\\\ \\b \\t \\n \\f \\r \\u00e9 \\U0001F600\"\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": "q\" b\\ \b \t \n \f \r \u00e9 \ud83d\ude00" } }
+  },
+  {
+    "label": "literal string",
+    "text": "a = 'C:\\path\\n \"q\"'\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": "C:\\path\\n \"q\"" } }
+  },
+  {
+    "label": "integers",
+    "text": "a = 999999999999999\nb = +1\nc = -0\nd = 0\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": 999999999999999, "b": 1, "c": 0, "d": 0 } }
+  },
+  {
+    "label": "booleans",
+    "text": "a = true\nb = false\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": true, "b": false } }
+  },
+  {
+    "label": "multi-line array",
+    "text": "a = [\n  1, # one\n  2,\n  # c\n  3,\n]\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": [1, 2, 3] } }
+  },
+  {
+    "label": "array of inline tables",
+    "text": "a = [\n  { x = 1, y = 'a' },\n  { x = 2 },\n]\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": [{ "x": 1, "y": "a" }, { "x": 2 }] } }
+  },
+  {
+    "label": "empty containers",
+    "text": "a = []\nb = {}\nc = [[], {}]\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": [], "b": {}, "c": [[], {}] } }
+  },
+  {
+    "label": "inline nested",
+    "text": "a = { b = { c = [1, 2], d = 'x' } }\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": { "b": { "c": [1, 2], "d": "x" } } } }
+  },
+  {
+    "label": "hash in string",
+    "text": "a = \"x # not a comment\"\nb = '[[package]]'\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": "x # not a comment", "b": "[[package]]" } }
+  },
+  {
+    "label": "header text in array",
+    "text": "a = [\"[[package]]\", \"[x]\"]\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": ["[[package]]", "[x]"] } }
+  },
+  {
+    "label": "proto keys",
+    "text": "[t]\n__proto__ = 1\nconstructor = 2\n[__proto__]\nx = 1\n",
+    "expect": "accept",
+    "tomli": {
+      "ok": {
+        "t": { "__proto__": 1, "constructor": 2 },
+        "__proto__": { "x": 1 }
+      }
+    }
+  },
+  {
+    "label": "header spaces",
+    "text": "[ a . b ]\nx = 1\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": { "b": { "x": 1 } } } }
+  },
+  {
+    "label": "implicit then explicit",
+    "text": "[a.b.c]\nx = 1\n[a.b]\ny = 2\n[a]\nz = 3\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": { "b": { "c": { "x": 1 }, "y": 2 }, "z": 3 } } }
+  },
+  {
+    "label": "depth 16",
+    "text": "a = [[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": [[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]] } }
+  },
+  {
+    "label": "mixed array",
+    "text": "a = [1, 'a', true, [1], {x=1}]\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": [1, "a", true, [1], { "x": 1 }] } }
+  },
+  {
+    "label": "no trailing newline",
+    "text": "a = 1",
+    "expect": "accept",
+    "tomli": { "ok": { "a": 1 } }
+  },
+  {
+    "label": "CRLF in a multi-line array",
+    "text": "a = [\r\n  1,\r\n  2,\r\n]\r\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": [1, 2] } }
+  },
+  { "label": "empty", "text": "", "expect": "accept", "tomli": { "ok": {} } },
+  {
+    "label": "blank lines only",
+    "text": "\n\n  \n# c\n",
+    "expect": "accept",
+    "tomli": { "ok": {} }
+  },
+  {
+    "label": "unicode string",
+    "text": "a = '\u3053\u3093\u306b\u3061\u306f'\nb = \"\u00e9\"\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": "\u3053\u3093\u306b\u3061\u306f", "b": "\u00e9" } }
+  },
+  {
+    "label": "tab blanks",
+    "text": "a\t=\t1\t\n",
+    "expect": "accept",
+    "tomli": { "ok": { "a": 1 } }
+  },
+  {
+    "label": "duplicate key",
+    "text": "a = 1\na = 2\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "duplicate key in table",
+    "text": "[t]\na = 1\na = 2\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "table redefined",
+    "text": "[a]\nx = 1\n[a]\ny = 2\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "table redefined implicit-then-twice",
+    "text": "[a.b]\n[a.b]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "append to inline table",
+    "text": "a = { b = 1 }\n[a.c]\nx = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "header below inline table",
+    "text": "[x]\na = { b = {} }\n[x.a.b]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "value then table",
+    "text": "a = 1\n[a]\nb = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "table then value",
+    "text": "[a.b]\nx = 1\n[c]\n[a]\nb = 2\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "table then aot",
+    "text": "[a]\n[[a]]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "aot then table",
+    "text": "[[a]]\n[a]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "static array then aot",
+    "text": "a = [{x=1}]\n[[a]]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "static array then header",
+    "text": "a = [{x=1}]\n[a.b]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "multi-line basic",
+    "text": "a = \"\"\"x\"\"\"\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": "x" } }
+  },
+  {
+    "label": "multi-line literal",
+    "text": "a = '''x'''\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": "x" } }
+  },
+  {
+    "label": "dotted key",
+    "text": "a.b = 1\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "b": 1 } } }
+  },
+  {
+    "label": "dotted key in inline",
+    "text": "a = { b.c = 1 }\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "b": { "c": 1 } } } }
+  },
+  {
+    "label": "float",
+    "text": "a = 1.5\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "exponent",
+    "text": "a = 1e3\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "inf",
+    "text": "a = inf\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "nan",
+    "text": "a = nan\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "date",
+    "text": "a = 1979-05-27\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "datetime",
+    "text": "a = 1979-05-27T07:32:00Z\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "$unsupported": "datetime" } } }
+  },
+  {
+    "label": "time",
+    "text": "a = 07:32:00\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "$unsupported": "time" } } }
+  },
+  {
+    "label": "hex",
+    "text": "a = 0x10\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": 16 } }
+  },
+  {
+    "label": "octal",
+    "text": "a = 0o7\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": 7 } }
+  },
+  {
+    "label": "binary",
+    "text": "a = 0b1\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": 1 } }
+  },
+  {
+    "label": "underscore int",
+    "text": "a = 1_000\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": 1000 } }
+  },
+  {
+    "label": "leading zero",
+    "text": "a = 01\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "16 digit int",
+    "text": "a = 1234567890123456\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": 1234567890123456 } }
+  },
+  {
+    "label": "depth 17",
+    "text": "a = [[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": [[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]] } }
+  },
+  {
+    "label": "depth 17 inline",
+    "text": "a = {b={b={b={b={b={b={b={b={b={b={b={b={b={b={b={b={b=1}}}}}}}}}}}}}}}}}\n",
+    "expect": "reject",
+    "tomli": {
+      "ok": {
+        "a": {
+          "b": {
+            "b": {
+              "b": {
+                "b": {
+                  "b": {
+                    "b": {
+                      "b": {
+                        "b": {
+                          "b": {
+                            "b": {
+                              "b": {
+                                "b": {
+                                  "b": { "b": { "b": { "b": { "b": 1 } } } }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "unterminated string",
+    "text": "a = \"x\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "unterminated literal",
+    "text": "a = 'x\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "unterminated array",
+    "text": "a = [1, 2\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "unterminated inline",
+    "text": "a = { b = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "inline across lines",
+    "text": "a = {\n b = 1 }\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "inline with array across lines",
+    "text": "a = { b = [\n1] }\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": { "b": [1] } } }
+  },
+  {
+    "label": "inline trailing comma",
+    "text": "a = { b = 1, }\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "inline comment",
+    "text": "a = { b = 1 # c\n}\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "surrogate escape",
+    "text": "a = \"\\uD800\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "bad escape",
+    "text": "a = \"\\q\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "x escape",
+    "text": "a = \"\\x41\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "e escape",
+    "text": "a = \"\\e\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "short unicode escape",
+    "text": "a = \"\\u12\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "too big code point",
+    "text": "a = \"\\U00110000\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "NUL in string",
+    "text": "a = \"x\u0000y\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "control in string",
+    "text": "a = \"x\u0001y\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "DEL in comment",
+    "text": "# x\u007f\na = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "newline in string",
+    "text": "a = \"x\ny\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "lone CR",
+    "text": "a = 1\rb = 2\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "CR in string",
+    "text": "a = \"x\ry\"\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "BOM",
+    "text": "\ufeffa = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "no value",
+    "text": "a =\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "no equals",
+    "text": "a\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "two on a line",
+    "text": "a = 1 b = 2\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "junk after header",
+    "text": "[a] x\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "junk after aot header",
+    "text": "[[a]] x\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "split aot opener",
+    "text": "[ [a]]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "split aot closer",
+    "text": "[[a] ]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "empty header",
+    "text": "[]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "empty key part",
+    "text": "[a..b]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "literal key",
+    "text": "'a' = 1\n",
+    "expect": "reject",
+    "tomli": { "ok": { "a": 1 } }
+  },
+  {
+    "label": "duplicate key in inline table",
+    "text": "a = { b = 1, b = 2 }\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "CR in comment",
+    "text": "# a\rb = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "CR at end of file",
+    "text": "a = 1\r",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "CR in array",
+    "text": "a = [1,\r2]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "CR in header",
+    "text": "[a\r]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "aot header closed by one bracket then text",
+    "text": "[[a]x\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "aot header closed by one bracket",
+    "text": "[[a]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "double comma",
+    "text": "a = [1,,2]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "leading comma",
+    "text": "a = [,1]\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "bare string",
+    "text": "a = abc\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "bare key with space",
+    "text": "a b = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "unicode bare key",
+    "text": "\u00e9 = 1\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "header too deep",
+    "text": "[a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a]\n",
+    "expect": "reject",
+    "tomli": {
+      "ok": {
+        "a": {
+          "a": {
+            "a": {
+              "a": {
+                "a": {
+                  "a": {
+                    "a": {
+                      "a": {
+                        "a": {
+                          "a": {
+                            "a": {
+                              "a": {
+                                "a": { "a": { "a": { "a": { "a": {} } } } }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "unquoted true-ish",
+    "text": "a = True\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "plus without digits",
+    "text": "a = +\n",
+    "expect": "reject",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 0",
+    "text": "package = []\nc = 1.5\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": [], "c": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 1",
+    "text": "__proto__ = 0x1 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": 1 } }
+  },
+  {
+    "label": "fuzz 2",
+    "text": "package = {x=1}\nx-y = -3\n[p.q] # c\npackage = 1979-01-01 # n\nc = [[]]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": { "x": 1 },
+        "x-y": -3,
+        "p": { "q": { "package": { "$unsupported": "date" }, "c": [[]] } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 3",
+    "text": "c = 1.5 # n\n[a]\na = true # n\n[a]\npackage = 1 # n\n__proto__ = [[]] # n\n[a.b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 4",
+    "text": "package = [1,2]\n[[a]] # c\n\"q.r\" = []\na = [\n1,\n] # n\nb = 0x1\n[b]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": [1, 2],
+        "a": [{ "q.r": [], "a": [1], "b": 1 }],
+        "b": {}
+      }
+    }
+  },
+  {
+    "label": "fuzz 5",
+    "text": "c = []\nx-y = true\n[[p]] # c\n\"q.r\" = [] # n\n[[p]]\na = [[]]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "c": [], "x-y": true, "p": [{ "q.r": [] }, { "a": [[]] }] }
+    }
+  },
+  {
+    "label": "fuzz 6",
+    "text": "\"q.r\" = [\n1,\n] # n\npackage = \"\"\"m\"\"\"\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": [1], "package": "m" } }
+  },
+  {
+    "label": "fuzz 7",
+    "text": "c = -3 # n\npackage = [[]]\na = 's'\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": -3, "package": [[]], "a": "s" } }
+  },
+  {
+    "label": "fuzz 8",
+    "text": "b = 1.5 # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 9",
+    "text": "package = 1979-01-01 # n\nx-y = [1,2] # n\na = 1979-01-01\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": { "$unsupported": "date" },
+        "x-y": [1, 2],
+        "a": { "$unsupported": "date" }
+      }
+    }
+  },
+  {
+    "label": "fuzz 10",
+    "text": "[p.q]\n[a.b.c]\nc = 0x1\n[[p.r]] # c\n[[a]] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 11",
+    "text": "[b] # c\n[a.b.c]\na = []\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "a": { "b": { "c": { "a": [] } } } } }
+  },
+  {
+    "label": "fuzz 12",
+    "text": "[ a ]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {} } }
+  },
+  {
+    "label": "fuzz 13",
+    "text": "__proto__ = [[]] # n\n\"q.r\" = 0x1 # n\n\"q.r\" = x\na = true\npackage = 1.5\nb = []\nx-y = 0x1\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 14",
+    "text": "x-y = 's' # n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": "s" } }
+  },
+  {
+    "label": "fuzz 15",
+    "text": "[a]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {} } }
+  },
+  {
+    "label": "fuzz 16",
+    "text": "[p.q] # c\n\"q.r\" = x # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 17",
+    "text": "c = \"\"\"m\"\"\" # n\n[p.q] # c\nc = 's'\nc = -3\n[a] # c\n[a.b]\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 18",
+    "text": "\"q.r\" = [\n1,\n]\n[a.b.c]\n[[p.r]]\n[[a]]\na = {x=1}\n[ a ]\n[p.q]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 19",
+    "text": "b = [[]] # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": [[]] } }
+  },
+  {
+    "label": "fuzz 20",
+    "text": "x-y = [1,2] # n\n\"q.r\" = 's' # n\nx-y = 1.5\n[a.b]\n__proto__ = \"\"\"m\"\"\" # n\n[[p]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 21",
+    "text": "[a.b.c]\n__proto__ = 0x1\n[a]\nx-y = [] # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": { "__proto__": 1 } }, "x-y": [] } } }
+  },
+  {
+    "label": "fuzz 22",
+    "text": "c = \"\"\"m\"\"\"\n\"q.r\" = 0x1 # n\nx-y = [[]] # n\n[[p]] # c\nc = \"\"\"m\"\"\" # n\n[a.b]",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "c": "m",
+        "q.r": 1,
+        "x-y": [[]],
+        "p": [{ "c": "m" }],
+        "a": { "b": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 23",
+    "text": "[[p]]\n__proto__ = 1.5 # n\n[ a ]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "p": [{ "__proto__": { "$unsupported": "float" } }], "a": {} }
+    }
+  },
+  {
+    "label": "fuzz 24",
+    "text": "__proto__ = -3 # n\n[[p]]\npackage = 1.5\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": -3,
+        "p": [{ "package": { "$unsupported": "float" } }],
+        "a": [{}]
+      }
+    }
+  },
+  {
+    "label": "fuzz 25",
+    "text": "[p.q]\npackage = 0x1\na = [[]] # n\n[a.b] # c\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "p": { "q": { "package": 1, "a": [[]] } }, "a": { "b": {} } }
+    }
+  },
+  {
+    "label": "fuzz 26",
+    "text": "[a]\n__proto__ = x\nb = [\n1,\n]\na = 's'\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 27",
+    "text": "[[p]] # c\nb = \"t\"\n__proto__ = true\n[a]\n[a.b.c] # c\nb = 1 # n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": [{ "b": "t", "__proto__": true }],
+        "a": { "b": { "c": { "b": 1 } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 28",
+    "text": "[a.b.c]\n[p.q]\n[b]\n[a.b.c]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 29",
+    "text": "b = 1 # n\n__proto__ = \"\"\"m\"\"\" # n",
+    "expect": "either",
+    "tomli": { "ok": { "b": 1, "__proto__": "m" } }
+  },
+  {
+    "label": "fuzz 30",
+    "text": "[a.b.c]\n[p.q] # c\n[[p]] # c\n\"q.r\" = 's'\n\"q.r\" = {}\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 31",
+    "text": "x-y = -3 # n\nb = [] # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": -3, "b": [] } }
+  },
+  {
+    "label": "fuzz 32",
+    "text": "a = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "a": "s" } }
+  },
+  {
+    "label": "fuzz 33",
+    "text": "b = {}\nx-y = \"\"\"m\"\"\"\nb = [1,2]\n\"q.r\" = 1.5\n[[p.r]] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 34",
+    "text": "[[p]] # c\nb = {x=1}\nb = x\nb = 1979-01-01 # n\npackage = {} # n\n[ a ]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 35",
+    "text": "[b]\na = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "a": [1] } } }
+  },
+  {
+    "label": "fuzz 36",
+    "text": "x-y = [[]]\na = 's'\n__proto__ = []\n__proto__ = -3\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 37",
+    "text": "\"q.r\" = x\n[a.b]\na = 1979-01-01\n\"q.r\" = {}\nx-y = \"\"\"m\"\"\"\nc = 1.5 # n\nb = [\n1,\n]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 38",
+    "text": "package = [1,2] # n\n[a.b.c] # c\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": [1, 2], "a": { "b": { "c": {} } }, "p": { "r": [{}] } }
+    }
+  },
+  {
+    "label": "fuzz 39",
+    "text": "package = 's'\n[[p]]\npackage = \"t\"\n[p.q]\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": "s", "p": [{ "package": "t", "q": {} }], "a": [{}] }
+    }
+  },
+  {
+    "label": "fuzz 40",
+    "text": "\"q.r\" = \"t\"\nx-y = [1,2] # n\n[a] # c\nb = [] # n\nb = x\nb = \"\"\"m\"\"\"\n[[a]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 41",
+    "text": "a = {} # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {} } }
+  },
+  {
+    "label": "fuzz 42",
+    "text": "\"q.r\" = [\n1,\n]\nc = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": [1], "c": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 43",
+    "text": "\"q.r\" = [1,2]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": [1, 2] } }
+  },
+  {
+    "label": "fuzz 44",
+    "text": "[a] # c\n[b] # c\n[a.b] # c\nc = []\n\"q.r\" = true # n\nc = [[]] # n\npackage = 1979-01-01",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 45",
+    "text": "package = [1,2]\n__proto__ = 1\n[b]\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": [1, 2], "__proto__": 1, "b": {}, "p": { "r": [{}] } }
+    }
+  },
+  {
+    "label": "fuzz 46",
+    "text": "[a.b.c]\n[p.q] # c\n[[a]]\n\"q.r\" = x\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 47",
+    "text": "[a.b] # c\na = 1979-01-01\nb = []\nc = 1979-01-01\nx-y = {x=1}",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": {
+          "b": {
+            "a": { "$unsupported": "date" },
+            "b": [],
+            "c": { "$unsupported": "date" },
+            "x-y": { "x": 1 }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 48",
+    "text": "__proto__ = [[]]\nc = 's' # n\npackage = x\n__proto__ = {} # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 49",
+    "text": "[b] # c\n[a.b]\n[[p.r]]\npackage = true\n\"q.r\" = {}\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 50",
+    "text": "package = [[]]\n[[p]] # c\nb = {x=1}\nb = 1979-01-01\n__proto__ = {}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 51",
+    "text": "[b]\n[[a]]\nc = 1",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "a": [{ "c": 1 }] } }
+  },
+  {
+    "label": "fuzz 52",
+    "text": "\"q.r\" = -3\n[b] # c\n\"q.r\" = 's'\n[p.q] # c\nc = 's'\nc = -3\n\"q.r\" = true # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 53",
+    "text": "x-y = 's'\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": "s", "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 54",
+    "text": "b = x\n[ a ]\npackage = 1.5\nc = \"\"\"m\"\"\"\nb = [1,2]\na = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 55",
+    "text": "[a.b] # c\nc = [1,2]\n[ a ]\n[[a]] # c\n__proto__ = 1979-01-01\na = -3\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 56",
+    "text": "b = x\n[[p.r]] # c\npackage = [\n1,\n]\nc = \"\"\"m\"\"\"\nb = 's'\na = 's'\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 57",
+    "text": "a = 1.5 # n\na = 1.5\nx-y = -3 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 58",
+    "text": "[b] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": {} } }
+  },
+  {
+    "label": "fuzz 59",
+    "text": "b = [\n1,\n]\n\"q.r\" = {x=1}\n[a.b.c]\nx-y = 1.5 # n\npackage = [\n1,\n]\na = []\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": [1],
+        "q.r": { "x": 1 },
+        "a": {
+          "b": {
+            "c": { "x-y": { "$unsupported": "float" }, "package": [1], "a": [] }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 60",
+    "text": "[b]\n[[a]]\nc = \"t\" # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "a": [{ "c": "t" }] } }
+  },
+  {
+    "label": "fuzz 61",
+    "text": "package = {} # n\n[[p.r]] # c\n[p.q] # c\n__proto__ = -3\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": {}, "p": { "r": [{}], "q": { "__proto__": -3 } } }
+    }
+  },
+  {
+    "label": "fuzz 62",
+    "text": "package = \"t\"\nc = {} # n\n[a.b.c]\na = []\nx-y = [\n1,\n]\n[b]\n\"q.r\" = {x=1}\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": "t",
+        "c": {},
+        "a": { "b": { "c": { "a": [], "x-y": [1] } } },
+        "b": { "q.r": { "x": 1 } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 63",
+    "text": "[a] # c\n[p.q]\n__proto__ = [\n1,\n]\n[ a ]\nx-y = \"\"\"m\"\"\"\nc = 's'",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 64",
+    "text": "[[p]]\n[a.b.c]\n[a.b]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{}], "a": { "b": { "c": {} } } } }
+  },
+  {
+    "label": "fuzz 65",
+    "text": "package = -3\nc = []\n[b] # c\n[a.b] # c\n[a.b.c]",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": -3, "c": [], "b": {}, "a": { "b": { "c": {} } } }
+    }
+  },
+  {
+    "label": "fuzz 66",
+    "text": "package = [] # n\n\"q.r\" = true # n\nc = {}\n[ a ] # c\na = []",
+    "expect": "either",
+    "tomli": { "ok": { "package": [], "q.r": true, "c": {}, "a": { "a": [] } } }
+  },
+  {
+    "label": "fuzz 67",
+    "text": "b = [1,2]\nx-y = {}\npackage = {}\n[a]\n\"q.r\" = \"\"\"m\"\"\"\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": [1, 2], "x-y": {}, "package": {}, "a": { "q.r": "m" } }
+    }
+  },
+  {
+    "label": "fuzz 68",
+    "text": "[[p.r]]\n\"q.r\" = 1979-01-01 # n\npackage = [[]]",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": { "r": [{ "q.r": { "$unsupported": "date" }, "package": [[]] }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 69",
+    "text": "[p.q]\npackage = [] # n\nc = [[]]\na = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "q": { "package": [], "c": [[]], "a": "s" } } } }
+  },
+  {
+    "label": "fuzz 70",
+    "text": "\"q.r\" = 1.5 # n\n[b] # c",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "$unsupported": "float" }, "b": {} } }
+  },
+  {
+    "label": "fuzz 71",
+    "text": "[[a]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{}] } }
+  },
+  {
+    "label": "fuzz 72",
+    "text": "\"q.r\" = 0x1 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": 1 } }
+  },
+  {
+    "label": "fuzz 73",
+    "text": "package = []\n[[p]]\n[a]\n[p.q]\nx-y = -3 # n\npackage = [1,2]\n[a]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 74",
+    "text": "package = []\npackage = x # n\n[ a ]\n[ a ]\n[a.b] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 75",
+    "text": "c = -3 # n\n[a.b.c]\nb = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "c": -3, "a": { "b": { "c": { "b": "s" } } } } }
+  },
+  {
+    "label": "fuzz 76",
+    "text": "\"q.r\" = {} # n\npackage = {x=1} # n\n\"q.r\" = 1.5\npackage = {x=1}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 77",
+    "text": "b = {x=1} # n\n__proto__ = \"\"\"m\"\"\" # n\npackage = [\n1,\n]\nb = [\n1,\n]\nx-y = [[]] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 78",
+    "text": "__proto__ = 1.5\na = 0x1\n__proto__ = [] # n\n[[a]] # c\npackage = 0x1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 79",
+    "text": "[ a ]\nx-y = 1979-01-01\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 80",
+    "text": "[a]\n\"q.r\" = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "q.r": "s" } } }
+  },
+  {
+    "label": "fuzz 81",
+    "text": "__proto__ = true # n\n[ a ] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": true, "a": {} } }
+  },
+  {
+    "label": "fuzz 82",
+    "text": "b = 1979-01-01 # n\npackage = [1,2]\nc = 0x1\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": { "$unsupported": "date" }, "package": [1, 2], "c": 1 }
+    }
+  },
+  {
+    "label": "fuzz 83",
+    "text": "c = \"t\"",
+    "expect": "either",
+    "tomli": { "ok": { "c": "t" } }
+  },
+  {
+    "label": "fuzz 84",
+    "text": "[a.b]",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 85",
+    "text": "[a.b.c] # c\nx-y = {}\na = {x=1} # n\n[ a ]",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": { "x-y": {}, "a": { "x": 1 } } } } } }
+  },
+  {
+    "label": "fuzz 86",
+    "text": "a = {} # n\na = [[]] # n\n[[p.r]]\nx-y = [] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 87",
+    "text": "c = {x=1}\n\"q.r\" = {x=1} # n\npackage = -3\npackage = 1\n__proto__ = 0x1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 88",
+    "text": "[a.b]\npackage = [[]] # n\n__proto__ = 1979-01-01\na = -3\nc = {}\n__proto__ = [1,2]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 89",
+    "text": "[a]\nx-y = 0x1\n[[p.r]]\na = {} # n\nx-y = x\n\"q.r\" = [1,2]\n__proto__ = true # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 90",
+    "text": "[[a]]\n[a]\n[a.b.c] # c\n[[p]]\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 91",
+    "text": "\"q.r\" = true\n\"q.r\" = 1\n[[a]]\n\"q.r\" = 1\n[[p]] # c\n[a.b]\n__proto__ = {}\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 92",
+    "text": "\"q.r\" = -3 # n\n__proto__ = [[]]",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": -3, "__proto__": [[]] } }
+  },
+  {
+    "label": "fuzz 93",
+    "text": "c = {}\n[b]",
+    "expect": "either",
+    "tomli": { "ok": { "c": {}, "b": {} } }
+  },
+  {
+    "label": "fuzz 94",
+    "text": "__proto__ = 0x1 # n\n[[a]]\nc = true\n[a]\n\"q.r\" = -3",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 95",
+    "text": "package = []\npackage = true",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 96",
+    "text": "b = 1979-01-01\n__proto__ = [\n1,\n] # n\n__proto__ = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 97",
+    "text": "b = \"t\"\n[a.b]\n[b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 98",
+    "text": "[a.b]\n[ a ]\nb = 1\n[[p.r]]\n\"q.r\" = {} # n\n[[p.r]] # c\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 99",
+    "text": "a = 's'\na = 1\n__proto__ = []\nb = -3\nx-y = [1,2]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 100",
+    "text": "c = 0x1 # n\npackage = 0x1\n[[p]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": 1, "package": 1, "p": [{}] } }
+  },
+  {
+    "label": "fuzz 101",
+    "text": "b = x\n__proto__ = \"t\"\n[[p.r]] # c\n[a.b.c]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 102",
+    "text": "c = [\n1,\n]\npackage = 1.5 # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": [1], "package": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 103",
+    "text": "b = [[]]\nb = 0x1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 104",
+    "text": "[[p]]\n__proto__ = [[]] # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{ "__proto__": [[]] }] } }
+  },
+  {
+    "label": "fuzz 105",
+    "text": "[[a]]\na = true\n\"q.r\" = 1\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "a": true, "q.r": 1 }] } }
+  },
+  {
+    "label": "fuzz 106",
+    "text": "[a.b.c]\n[a.b]\npackage = true\nx-y = 1979-01-01\n[[a]] # c\n[b] # c\nx-y = 1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 107",
+    "text": "\"q.r\" = [\n1,\n]\npackage = []\npackage = {x=1}\npackage = 0x1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 108",
+    "text": "[[a]] # c\n\"q.r\" = [\n1,\n]\npackage = 1 # n\nb = 1\n__proto__ = 1979-01-01\npackage = 1\n\"q.r\" = {x=1} # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 109",
+    "text": "[a.b.c]\na = [] # n\nx-y = {x=1}\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": { "a": [], "x-y": { "x": 1 } } } } } }
+  },
+  {
+    "label": "fuzz 110",
+    "text": "\"q.r\" = \"t\"\n[[p]]\n__proto__ = 1\n[[p.r]]\npackage = 1979-01-01",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "q.r": "t",
+        "p": [
+          { "__proto__": 1, "r": [{ "package": { "$unsupported": "date" } }] }
+        ]
+      }
+    }
+  },
+  {
+    "label": "fuzz 111",
+    "text": "b = \"t\" # n\n\"q.r\" = [[]]\n[[a]] # c\nc = [\n1,\n]\n[[p.r]] # c\nc = 1 # n\n__proto__ = {x=1} # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": "t",
+        "q.r": [[]],
+        "a": [{ "c": [1] }],
+        "p": { "r": [{ "c": 1, "__proto__": { "x": 1 } }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 112",
+    "text": "b = \"\"\"m\"\"\"\na = {}\n[ a ]\nb = 's'\n[p.q]\n[ a ] # c\n\"q.r\" = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 113",
+    "text": "__proto__ = {x=1} # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": { "x": 1 } } }
+  },
+  {
+    "label": "fuzz 114",
+    "text": "package = x\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 115",
+    "text": "[a.b.c]\nx-y = [\n1,\n]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": { "x-y": [1] } } } } }
+  },
+  {
+    "label": "fuzz 116",
+    "text": "b = {x=1} # n\n\"q.r\" = \"\"\"m\"\"\" # n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "x": 1 }, "q.r": "m" } }
+  },
+  {
+    "label": "fuzz 117",
+    "text": "[b]\nx-y = true # n\nb = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "x-y": true, "b": "t" } } }
+  },
+  {
+    "label": "fuzz 118",
+    "text": "b = []\na = 's'\n[b] # c\n\"q.r\" = {}\nb = [\n1,\n]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 119",
+    "text": "\"q.r\" = 1.5\n[b]\n\"q.r\" = \"\"\"m\"\"\" # n\n[[a]]\npackage = 1979-01-01\n\"q.r\" = 1.5 # n\n__proto__ = [[]]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "q.r": { "$unsupported": "float" },
+        "b": { "q.r": "m" },
+        "a": [
+          {
+            "package": { "$unsupported": "date" },
+            "q.r": { "$unsupported": "float" },
+            "__proto__": [[]]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "fuzz 120",
+    "text": "b = 0x1 # n\nx-y = 1.5 # n\npackage = 0x1",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": 1, "x-y": { "$unsupported": "float" }, "package": 1 }
+    }
+  },
+  {
+    "label": "fuzz 121",
+    "text": "a = \"t\" # n",
+    "expect": "either",
+    "tomli": { "ok": { "a": "t" } }
+  },
+  {
+    "label": "fuzz 122",
+    "text": "[a.b.c] # c\n\"q.r\" = -3 # n\n[a]\nc = true\nx-y = {}\n[p.q]\nx-y = 1979-01-01 # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "b": { "c": { "q.r": -3 } }, "c": true, "x-y": {} },
+        "p": { "q": { "x-y": { "$unsupported": "date" } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 123",
+    "text": "a = -3 # n\n__proto__ = 1 # n\nx-y = 1.5\n[ a ]\nx-y = 's'\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 124",
+    "text": "c = -3\nx-y = [] # n\nc = -3 # n\n[[p.r]] # c\npackage = 's'\n[b]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 125",
+    "text": "package = [1,2]\n__proto__ = true # n\n[a.b]\n[[a]] # c\n\"q.r\" = 1.5\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 126",
+    "text": "[a.b.c]\n\"q.r\" = 1979-01-01\n[b] # c\n__proto__ = {} # n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "b": { "c": { "q.r": { "$unsupported": "date" } } } },
+        "b": { "__proto__": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 127",
+    "text": "\"q.r\" = 1979-01-01",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 128",
+    "text": "a = 's' # n\n[b]\n\"q.r\" = [1,2] # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": "s", "b": { "q.r": [1, 2] } } }
+  },
+  {
+    "label": "fuzz 129",
+    "text": "c = 1\nx-y = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": 1, "x-y": [[]] } }
+  },
+  {
+    "label": "fuzz 130",
+    "text": "b = true\nb = 1\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 131",
+    "text": "x-y = \"\"\"m\"\"\"\n[a.b]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": "m", "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 132",
+    "text": "[[p]] # c\npackage = \"t\" # n\npackage = []\n[ a ]\n[[a]]\nb = 1 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 133",
+    "text": "[[a]]\nb = x\n[a.b.c]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 134",
+    "text": "c = {}\n[[p.r]]\nb = {} # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": {}, "p": { "r": [{ "b": {} }] } } }
+  },
+  {
+    "label": "fuzz 135",
+    "text": "[[p.r]]\nx-y = 1.5 # n\nx-y = [1,2]\n\"q.r\" = [] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 136",
+    "text": "[a.b.c] # c\n[[p.r]] # c\n[a.b.c]\n[ a ]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 137",
+    "text": "\"q.r\" = 1979-01-01 # n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 138",
+    "text": "a = true\n__proto__ = x\nc = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 139",
+    "text": "package = []\na = \"t\" # n\n\"q.r\" = true # n\n[a]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 140",
+    "text": "[[p.r]] # c\nc = 1 # n\nc = {x=1} # n\n\"q.r\" = [] # n\n[a.b.c]\n[[p]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 141",
+    "text": "x-y = {}\n[a.b.c]\n[[p]] # c\n[b]\nc = [\n1,\n]\n\"q.r\" = \"\"\"m\"\"\"\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": {},
+        "a": { "b": { "c": {} } },
+        "p": [{}],
+        "b": { "c": [1], "q.r": "m" }
+      }
+    }
+  },
+  {
+    "label": "fuzz 142",
+    "text": "a = 1 # n\n__proto__ = 1.5\n[p.q]\npackage = {x=1} # n\n[p.q] # c\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 143",
+    "text": "[a.b]\na = {}",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "a": {} } } } }
+  },
+  {
+    "label": "fuzz 144",
+    "text": "[a.b.c] # c\n__proto__ = 1.5\n__proto__ = 1 # n\n[ a ] # c\n[[p]]\n[ a ]\nx-y = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 145",
+    "text": "__proto__ = -3\n[b]\n[[a]] # c\n[b] # c\n\"q.r\" = -3 # n\na = {}\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 146",
+    "text": "x-y = [1,2]\na = 1 # n\na = [] # n\nc = 1\n[[p.r]]\n[[a]]\na = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 147",
+    "text": "c = 1.5",
+    "expect": "either",
+    "tomli": { "ok": { "c": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 148",
+    "text": "[a.b.c]\n\"q.r\" = 1\n__proto__ = 's'\nb = {} # n\nb = -3\n\"q.r\" = x # n\n[a.b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 149",
+    "text": "b = 1979-01-01\nb = {} # n\n__proto__ = x\n[[p]] # c\nx-y = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 150",
+    "text": "[[a]]\n[a.b.c]\n\"q.r\" = {x=1} # n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "b": { "c": { "q.r": { "x": 1 } } } }] } }
+  },
+  {
+    "label": "fuzz 151",
+    "text": "a = x\n[p.q] # c\n[[p]]\n[a.b]\n[a]\n[p.q]\nc = x # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 152",
+    "text": "__proto__ = {x=1}\n[b] # c\na = \"\"\"m\"\"\"\nc = 1\n[p.q] # c",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": { "x": 1 },
+        "b": { "a": "m", "c": 1 },
+        "p": { "q": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 153",
+    "text": "__proto__ = \"t\"\n[a.b.c]\nc = 1979-01-01\na = \"t\"\nx-y = \"t\" # n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": "t",
+        "a": {
+          "b": {
+            "c": { "c": { "$unsupported": "date" }, "a": "t", "x-y": "t" }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 154",
+    "text": "[[p]]\n__proto__ = [\n1,\n] # n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{ "__proto__": [1] }] } }
+  },
+  {
+    "label": "fuzz 155",
+    "text": "c = 1.5\nb = [1,2] # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": { "$unsupported": "float" }, "b": [1, 2] } }
+  },
+  {
+    "label": "fuzz 156",
+    "text": "a = [[]]\n[b]\nx-y = 0x1\nc = \"\"\"m\"\"\" # n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [[]], "b": { "x-y": 1, "c": "m" } } }
+  },
+  {
+    "label": "fuzz 157",
+    "text": "c = []\n[a.b.c] # c\n__proto__ = [\n1,\n]\n\"q.r\" = [[]]\n[[a]]\na = \"t\" # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 158",
+    "text": "b = x",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 159",
+    "text": "\"q.r\" = 1.5\nc = []\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "$unsupported": "float" }, "c": [] } }
+  },
+  {
+    "label": "fuzz 160",
+    "text": "__proto__ = \"\"\"m\"\"\"\n[a] # c\n[ a ] # c\n__proto__ = [] # n\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 161",
+    "text": "[a.b]\nc = [1,2]\n[[p.r]]",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": [1, 2] } }, "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 162",
+    "text": "[b] # c\nb = []\n__proto__ = [[]] # n\nb = 's' # n\n[[p]]\nx-y = {}\nb = {x=1}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 163",
+    "text": "b = 1.5 # n\npackage = 1\na = 0x1\n\"q.r\" = 1\n[a.b]\n[[p.r]]\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 164",
+    "text": "b = true\n[p.q]\n__proto__ = [\n1,\n] # n\n[[p.r]]\n[[a]]\na = [\n1,\n] # n\npackage = 1\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": true,
+        "p": { "q": { "__proto__": [1] }, "r": [{}] },
+        "a": [{ "a": [1], "package": 1 }]
+      }
+    }
+  },
+  {
+    "label": "fuzz 165",
+    "text": "[ a ]\npackage = [1,2]\nc = 1.5\n[a.b] # c\nx-y = [1,2]",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": {
+          "package": [1, 2],
+          "c": { "$unsupported": "float" },
+          "b": { "x-y": [1, 2] }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 166",
+    "text": "a = 1979-01-01 # n\nc = []\na = []\nb = [1,2]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 167",
+    "text": "[a.b] # c\n[p.q]\n[a]\n[[a]] # c\nc = 1 # n\nb = true\nx-y = 0x1\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 168",
+    "text": "a = \"\"\"m\"\"\"\n[a.b.c] # c\n[a.b.c]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 169",
+    "text": "[b]\n__proto__ = {}\nb = -3\n[[p]] # c\na = -3",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "__proto__": {}, "b": -3 }, "p": [{ "a": -3 }] } }
+  },
+  {
+    "label": "fuzz 170",
+    "text": "[ a ] # c",
+    "expect": "either",
+    "tomli": { "ok": { "a": {} } }
+  },
+  {
+    "label": "fuzz 171",
+    "text": "x-y = x\n[[p.r]]\n\"q.r\" = x # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 172",
+    "text": "x-y = true\npackage = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": true, "package": "s" } }
+  },
+  {
+    "label": "fuzz 173",
+    "text": "[a.b.c] # c\na = x # n\n[a.b]\nc = [1,2]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 174",
+    "text": "[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 175",
+    "text": "x-y = 1\na = 0x1 # n\n[[a]] # c\n[p.q]\npackage = -3\n[[p.r]]\nc = [1,2]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 176",
+    "text": "x-y = \"\"\"m\"\"\"\n[a.b.c] # c\n[p.q]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "x-y": "m", "a": { "b": { "c": {} } }, "p": { "q": {} } }
+    }
+  },
+  {
+    "label": "fuzz 177",
+    "text": "[[p]] # c\n[b]\n[a.b.c]\n\"q.r\" = x\npackage = {}\nc = -3\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 178",
+    "text": "\"q.r\" = 1\na = 1\na = [[]] # n\nx-y = true # n\nc = true\nx-y = 0x1\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 179",
+    "text": "a = [1,2] # n\na = 1.5\n__proto__ = {x=1} # n\n__proto__ = {}\n[[p.r]]\n[[p.r]]\n[a.b] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 180",
+    "text": "package = 's'\n[b] # c\n[a]\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": "s", "b": {}, "a": {} } }
+  },
+  {
+    "label": "fuzz 181",
+    "text": "package = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "package": "s" } }
+  },
+  {
+    "label": "fuzz 182",
+    "text": "[ a ]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {} } }
+  },
+  {
+    "label": "fuzz 183",
+    "text": "\"q.r\" = {x=1} # n\nb = 1.5 # n\npackage = []\na = 1\npackage = x\na = 1.5",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 184",
+    "text": "x-y = 1979-01-01\n[b] # c\npackage = x\n[[p]] # c\n[a.b]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 185",
+    "text": "[a.b.c] # c\nc = \"t\"\n[ a ] # c\nb = true\n\"q.r\" = -3\n[[p.r]]\nb = [[]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 186",
+    "text": "[[a]]\npackage = \"t\" # n\npackage = -3\na = 's' # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 187",
+    "text": "c = [1,2] # n\npackage = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": [1, 2], "package": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 188",
+    "text": "a = [1,2]\npackage = [\n1,\n]\n[b] # c\nb = {x=1}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [1, 2], "package": [1], "b": { "b": { "x": 1 } } } }
+  },
+  {
+    "label": "fuzz 189",
+    "text": "x-y = \"\"\"m\"\"\" # n\nc = [[]]\nb = [] # n\n[a]\na = {}\n[a.b]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "x-y": "m", "c": [[]], "b": [], "a": { "a": {}, "b": {} } }
+    }
+  },
+  {
+    "label": "fuzz 190",
+    "text": "c = x # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 191",
+    "text": "__proto__ = [] # n\n[p.q] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": [], "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 192",
+    "text": "__proto__ = 1 # n\nc = -3 # n\nc = 1\n\"q.r\" = true",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 193",
+    "text": "x-y = \"t\"\n[ a ]\n[a] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 194",
+    "text": "x-y = [] # n\n[b]\nb = 0x1\n[a]\n[a.b.c]\nc = 1.5 # n\nb = true",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": [],
+        "b": { "b": 1 },
+        "a": { "b": { "c": { "c": { "$unsupported": "float" }, "b": true } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 195",
+    "text": "package = true\nx-y = [\n1,\n] # n\n[[p]]\n\"q.r\" = 's' # n\npackage = [1,2] # n\nc = true\n[a.b]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": true,
+        "x-y": [1],
+        "p": [{ "q.r": "s", "package": [1, 2], "c": true }],
+        "a": { "b": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 196",
+    "text": "c = [] # n\npackage = \"\"\"m\"\"\" # n\nc = \"t\" # n\n[[p]]\n[[p.r]] # c\npackage = 0x1\n\"q.r\" = 1979-01-01\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 197",
+    "text": "package = 1.5\npackage = \"\"\"m\"\"\"\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 198",
+    "text": "a = {}\n[[p.r]]",
+    "expect": "either",
+    "tomli": { "ok": { "a": {}, "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 199",
+    "text": "a = -3\n__proto__ = [\n1,\n]",
+    "expect": "either",
+    "tomli": { "ok": { "a": -3, "__proto__": [1] } }
+  },
+  {
+    "label": "fuzz 200",
+    "text": "x-y = true\nc = [\n1,\n]\nx-y = {x=1} # n\nc = []\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 201",
+    "text": "a = 0x1 # n\n__proto__ = x\n[a.b.c]\n__proto__ = 1.5\nc = x\n[a.b.c] # c\nc = 's' # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 202",
+    "text": "x-y = \"t\" # n\n__proto__ = \"t\"\na = 1979-01-01\nb = [\n1,\n] # n\n__proto__ = [1,2]\n[a.b]\n__proto__ = {}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 203",
+    "text": "[[p]]\n[a]\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{}], "a": {} } }
+  },
+  {
+    "label": "fuzz 204",
+    "text": "package = true\nx-y = []\n\"q.r\" = [\n1,\n]\n__proto__ = [1,2]\n[[p]] # c\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": true,
+        "x-y": [],
+        "q.r": [1],
+        "__proto__": [1, 2],
+        "p": [{}]
+      }
+    }
+  },
+  {
+    "label": "fuzz 205",
+    "text": "c = 0x1",
+    "expect": "either",
+    "tomli": { "ok": { "c": 1 } }
+  },
+  {
+    "label": "fuzz 206",
+    "text": "[b]\n\"q.r\" = 1979-01-01 # n\nc = -3\nb = 0x1\nx-y = \"\"\"m\"\"\" # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": { "q.r": { "$unsupported": "date" }, "c": -3, "b": 1, "x-y": "m" }
+      }
+    }
+  },
+  {
+    "label": "fuzz 207",
+    "text": "[[p]] # c\n[b] # c\npackage = x\n[a]\n\"q.r\" = 0x1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 208",
+    "text": "x-y = 1.5\nx-y = -3 # n\n[[a]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 209",
+    "text": "package = 0x1 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": 1 } }
+  },
+  {
+    "label": "fuzz 210",
+    "text": "package = [1,2]\npackage = \"\"\"m\"\"\"\n[b]\n\"q.r\" = -3 # n\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 211",
+    "text": "a = [1,2] # n\npackage = [[]] # n\nb = [\n1,\n]\n[[a]] # c\na = [1,2]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 212",
+    "text": "b = [[]] # n\n[a]\nx-y = -3\na = []\n[[a]] # c\nx-y = [] # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 213",
+    "text": "[[p]]\n[a]\n[[p.r]]\nx-y = x # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 214",
+    "text": "c = {x=1}\na = \"t\"\n[[p]] # c\n[[a]] # c\na = {x=1}\nc = [[]]\n[a.b]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 215",
+    "text": "a = [[]] # n\n[ a ] # c\npackage = []\n\"q.r\" = 1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 216",
+    "text": "[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{}] } }
+  },
+  {
+    "label": "fuzz 217",
+    "text": "a = 1979-01-01\n__proto__ = 1 # n\nc = \"t\"\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "a": { "$unsupported": "date" }, "__proto__": 1, "c": "t" }
+    }
+  },
+  {
+    "label": "fuzz 218",
+    "text": "__proto__ = 1.5\n[a.b]",
+    "expect": "either",
+    "tomli": {
+      "ok": { "__proto__": { "$unsupported": "float" }, "a": { "b": {} } }
+    }
+  },
+  {
+    "label": "fuzz 219",
+    "text": "x-y = 0x1\n\"q.r\" = [\n1,\n] # n\n[a.b.c]\n[[a]]\n[a.b.c] # c\nc = [\n1,\n] # n\nc = {x=1}\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 220",
+    "text": "__proto__ = 1979-01-01 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 221",
+    "text": "\"q.r\" = 1.5\nc = x # n\na = {x=1} # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 222",
+    "text": "[a.b] # c\na = \"t\"\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "a": "t" } } } }
+  },
+  {
+    "label": "fuzz 223",
+    "text": "[a.b] # c\nc = {}\n[a] # c\n\"q.r\" = x # n\nc = 's' # n\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 224",
+    "text": "\"q.r\" = true\n\"q.r\" = []\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 225",
+    "text": "c = {}\na = []\nb = 0x1\nx-y = 1979-01-01 # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "c": {}, "a": [], "b": 1, "x-y": { "$unsupported": "date" } }
+    }
+  },
+  {
+    "label": "fuzz 226",
+    "text": "[b]\n__proto__ = \"t\"\nc = 1979-01-01 # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": { "__proto__": "t", "c": { "$unsupported": "date" } } }
+    }
+  },
+  {
+    "label": "fuzz 227",
+    "text": "[p.q]",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 228",
+    "text": "[a.b]\n[a.b] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 229",
+    "text": "[[a]]\n[[p.r]]\nx-y = [] # n\nb = 1979-01-01 # n\n[[p]] # c\nc = true # n\n[ a ]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 230",
+    "text": "[a.b]\na = {x=1}",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "a": { "x": 1 } } } } }
+  },
+  {
+    "label": "fuzz 231",
+    "text": "a = 1\n[[a]] # c\nx-y = \"t\"\nc = [1,2]\nb = \"t\"\n[a.b]\nc = {x=1}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 232",
+    "text": "[b] # c\na = 1\n[[a]]\n[b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 233",
+    "text": "[[p.r]] # c\n[ a ] # c\n[[a]] # c\n[a.b] # c\n__proto__ = \"t\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 234",
+    "text": "[[p.r]]\npackage = 1.5\npackage = 1.5\na = 1 # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 235",
+    "text": "b = 0x1 # n\n[[p.r]]",
+    "expect": "either",
+    "tomli": { "ok": { "b": 1, "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 236",
+    "text": "x-y = 's'\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": "s" } }
+  },
+  {
+    "label": "fuzz 237",
+    "text": "\"q.r\" = \"\"\"m\"\"\" # n\nx-y = {} # n\n[p.q]\n__proto__ = [\n1,\n]\npackage = \"t\"\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "q.r": "m",
+        "x-y": {},
+        "p": { "q": { "__proto__": [1], "package": "t" } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 238",
+    "text": "[a.b.c] # c\n[b]\npackage = x\npackage = 1979-01-01\npackage = 1979-01-01\n[p.q] # c\na = x\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 239",
+    "text": "package = []\n[a]\n[p.q]\n__proto__ = {} # n\n[a.b]\npackage = -3 # n\npackage = {}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 240",
+    "text": "b = [] # n\n\"q.r\" = 1979-01-01 # n\na = \"t\"\n[p.q] # c",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": [],
+        "q.r": { "$unsupported": "date" },
+        "a": "t",
+        "p": { "q": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 241",
+    "text": "package = 's'\nb = \"\"\"m\"\"\"\nc = 1 # n",
+    "expect": "either",
+    "tomli": { "ok": { "package": "s", "b": "m", "c": 1 } }
+  },
+  {
+    "label": "fuzz 242",
+    "text": "a = [] # n\na = 's'\n[b]\nb = {}\n[a]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 243",
+    "text": "c = 1979-01-01 # n\n[a.b.c] # c\n[[p]]\n[[p.r]] # c\n[a]",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "c": { "$unsupported": "date" },
+        "a": { "b": { "c": {} } },
+        "p": [{ "r": [{}] }]
+      }
+    }
+  },
+  {
+    "label": "fuzz 244",
+    "text": "__proto__ = {x=1}\n[a.b.c]\nx-y = -3\npackage = {}\n[a]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": { "x": 1 },
+        "a": { "b": { "c": { "x-y": -3, "package": {} } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 245",
+    "text": "[p.q]\n\"q.r\" = 1.5\nc = \"t\"\n[b]\npackage = 1.5\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": { "q": { "q.r": { "$unsupported": "float" }, "c": "t" } },
+        "b": { "package": { "$unsupported": "float" } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 246",
+    "text": "a = \"\"\"m\"\"\"\n__proto__ = 1\n[a.b.c]\nx-y = {x=1} # n\n__proto__ = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 247",
+    "text": "[p.q]\n__proto__ = 1979-01-01 # n\n\"q.r\" = [\n1,\n]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": { "q": { "__proto__": { "$unsupported": "date" }, "q.r": [1] } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 248",
+    "text": "[a.b.c]\nc = {x=1}\na = 1979-01-01\nb = 1979-01-01 # n\nc = [1,2]\npackage = 's'",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 249",
+    "text": "a = \"t\"\n[p.q]\n[b] # c\n[a.b.c] # c\nc = true\npackage = \"\"\"m\"\"\"\nc = x\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 250",
+    "text": "b = \"\"\"m\"\"\" # n\npackage = 's' # n",
+    "expect": "either",
+    "tomli": { "ok": { "b": "m", "package": "s" } }
+  },
+  {
+    "label": "fuzz 251",
+    "text": "[[a]]\nc = true # n\nb = [[]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "c": true, "b": [[]] }] } }
+  },
+  {
+    "label": "fuzz 252",
+    "text": "\"q.r\" = 0x1 # n\nc = [\n1,\n]\nc = [[]]\nb = 1979-01-01\nx-y = true\n[[p.r]]\na = true\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 253",
+    "text": "[a.b] # c\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 254",
+    "text": "package = \"t\"\nc = 1.5\n[p.q] # c\n\"q.r\" = 's' # n\npackage = \"\"\"m\"\"\" # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": "t",
+        "c": { "$unsupported": "float" },
+        "p": { "q": { "q.r": "s", "package": "m" } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 255",
+    "text": "[[p.r]]\n[a.b]\n[[p.r]] # c\n[[p]]\n[b]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 256",
+    "text": "[b] # c\n[a.b] # c\n[[p.r]]\nc = 1979-01-01\n[b] # c\n[a] # c\n__proto__ = []\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 257",
+    "text": "[[p.r]]\n[[p]]\npackage = 0x1 # n\n[a.b.c] # c\n[p.q]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 258",
+    "text": "[a.b] # c\nc = 1979-01-01 # n\nc = 's' # n\nx-y = 's' # n\n[a.b] # c\n\"q.r\" = 1\n[[p]] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 259",
+    "text": "__proto__ = [[]] # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": [[]] } }
+  },
+  {
+    "label": "fuzz 260",
+    "text": "a = [[]]\n[a]\n[[a]] # c\n\"q.r\" = {}\na = 0x1 # n\n[[p.r]] # c\n[[p.r]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 261",
+    "text": "x-y = 1.5 # n\n[ a ] # c\n[a.b.c]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "x-y": { "$unsupported": "float" }, "a": { "b": { "c": {} } } }
+    }
+  },
+  {
+    "label": "fuzz 262",
+    "text": "b = 's'\n__proto__ = 1.5\na = true\n[a]\n[[p.r]] # c\nx-y = 1.5",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 263",
+    "text": "\"q.r\" = []",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": [] } }
+  },
+  {
+    "label": "fuzz 264",
+    "text": "x-y = -3 # n\n[[a]]\na = []\n[a]\n[[p]] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 265",
+    "text": "[p.q]\n[[p]]\n[[p.r]]\n__proto__ = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 266",
+    "text": "[a.b.c]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": {} } } } }
+  },
+  {
+    "label": "fuzz 267",
+    "text": "b = \"\"\"m\"\"\"\nb = {x=1}\npackage = [] # n\n[a]\nb = 1.5\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 268",
+    "text": "\"q.r\" = \"\"\"m\"\"\" # n\na = true\n\"q.r\" = {}\npackage = []\n[a.b]\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 269",
+    "text": "[a.b] # c",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 270",
+    "text": "a = {x=1} # n\npackage = x\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 271",
+    "text": "[a.b.c]\n__proto__ = x # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 272",
+    "text": "package = 's'\n[a] # c",
+    "expect": "either",
+    "tomli": { "ok": { "package": "s", "a": {} } }
+  },
+  {
+    "label": "fuzz 273",
+    "text": "\"q.r\" = 's'\n\"q.r\" = \"t\" # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 274",
+    "text": "[[p.r]] # c\n[a] # c\nx-y = {}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "r": [{}] }, "a": { "x-y": {} } } }
+  },
+  {
+    "label": "fuzz 275",
+    "text": "[a]\n\"q.r\" = 's'\na = \"t\"\n[a] # c\nb = 1979-01-01 # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 276",
+    "text": "package = {}\na = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": {}, "a": [[]] } }
+  },
+  {
+    "label": "fuzz 277",
+    "text": "__proto__ = [1,2]\npackage = 1.5\na = \"t\"",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": [1, 2],
+        "package": { "$unsupported": "float" },
+        "a": "t"
+      }
+    }
+  },
+  {
+    "label": "fuzz 278",
+    "text": "package = [\n1,\n]\n[a.b] # c\n__proto__ = 0x1\n\"q.r\" = [\n1,\n] # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": [1], "a": { "b": { "__proto__": 1, "q.r": [1] } } }
+    }
+  },
+  {
+    "label": "fuzz 279",
+    "text": "a = [1,2] # n\n[b]\n[a]\nx-y = [\n1,\n]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 280",
+    "text": "[[a]]\n[ a ]\n[a.b]\n[p.q]\npackage = 1.5\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 281",
+    "text": "x-y = [\n1,\n] # n\n[a.b]\n\"q.r\" = {}\n\"q.r\" = 0x1 # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 282",
+    "text": "b = [1,2]\npackage = {x=1} # n\nx-y = {x=1}\nc = {x=1} # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": [1, 2],
+        "package": { "x": 1 },
+        "x-y": { "x": 1 },
+        "c": { "x": 1 }
+      }
+    }
+  },
+  {
+    "label": "fuzz 283",
+    "text": "c = 1.5 # n\n[[p]]\npackage = 1\na = {} # n\na = 1.5 # n\nx-y = [\n1,\n] # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 284",
+    "text": "a = {}\n[[p.r]] # c\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {}, "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 285",
+    "text": "a = {x=1}\n__proto__ = 1979-01-01\nx-y = [\n1,\n]\n[a]\nb = 's' # n\na = [[]] # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 286",
+    "text": "package = [[]]\nx-y = [\n1,\n] # n\na = 1\n[[p.r]]\n__proto__ = 's'\nx-y = 's' # n\n[[p]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 287",
+    "text": "x-y = x\npackage = \"\"\"m\"\"\" # n\nx-y = 1.5 # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 288",
+    "text": "b = x\nc = [1,2]\n[a] # c\nc = 1.5\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 289",
+    "text": "__proto__ = 's'\n[p.q]\n[a.b.c] # c\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "__proto__": "s", "p": { "q": {} }, "a": { "b": { "c": {} } } }
+    }
+  },
+  {
+    "label": "fuzz 290",
+    "text": "[[a]] # c\n[[p]] # c\n[p.q] # c\n[a.b.c]",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "b": { "c": {} } }], "p": [{ "q": {} }] } }
+  },
+  {
+    "label": "fuzz 291",
+    "text": "[a.b]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 292",
+    "text": "package = 1.5\nx-y = \"\"\"m\"\"\"",
+    "expect": "either",
+    "tomli": { "ok": { "package": { "$unsupported": "float" }, "x-y": "m" } }
+  },
+  {
+    "label": "fuzz 293",
+    "text": "[a.b.c]\n[[p]]\nx-y = 1979-01-01\npackage = 1979-01-01\n[[p]] # c\npackage = {}\n__proto__ = -3 # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "b": { "c": {} } },
+        "p": [
+          {
+            "x-y": { "$unsupported": "date" },
+            "package": { "$unsupported": "date" }
+          },
+          { "package": {}, "__proto__": -3 }
+        ]
+      }
+    }
+  },
+  {
+    "label": "fuzz 294",
+    "text": "__proto__ = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 295",
+    "text": "b = [1,2]\n\"q.r\" = \"\"\"m\"\"\" # n\nb = [\n1,\n]\npackage = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 296",
+    "text": "[a.b]\n[[p.r]] # c\n\"q.r\" = []\nb = [[]]\npackage = [\n1,\n]\n__proto__ = \"\"\"m\"\"\" # n\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "b": {} },
+        "p": {
+          "r": [{ "q.r": [], "b": [[]], "package": [1], "__proto__": "m" }, {}]
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 297",
+    "text": "a = \"t\"\n\"q.r\" = 1.5 # n\n[[a]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 298",
+    "text": "[b]\nc = true\n[b] # c\nb = 's' # n\nx-y = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 299",
+    "text": "[a.b]\npackage = \"\"\"m\"\"\"\n__proto__ = 0x1 # n\npackage = 1.5\na = [\n1,\n] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 300",
+    "text": "[[p]] # c\n[a.b.c] # c\n\"q.r\" = 1\n__proto__ = x\npackage = x",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 301",
+    "text": "c = [[]]\nx-y = \"\"\"m\"\"\"\npackage = {x=1}\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": [[]], "x-y": "m", "package": { "x": 1 } } }
+  },
+  {
+    "label": "fuzz 302",
+    "text": "[[p]]\nc = \"\"\"m\"\"\"\n[[p.r]]",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{ "c": "m", "r": [{}] }] } }
+  },
+  {
+    "label": "fuzz 303",
+    "text": "c = \"\"\"m\"\"\" # n\nb = [1,2]\nc = 1979-01-01 # n\n[p.q]\n__proto__ = {x=1}\nc = {x=1}\npackage = []",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 304",
+    "text": "a = \"t\" # n\nx-y = []\n[b]\n[[p.r]]\nc = 0x1\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "a": "t", "x-y": [], "b": {}, "p": { "r": [{ "c": 1 }] } }
+    }
+  },
+  {
+    "label": "fuzz 305",
+    "text": "[a.b]\n[[p]]\na = -3 # n\nb = 1.5\n[a.b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 306",
+    "text": "[b]\n[ a ]",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "a": {} } }
+  },
+  {
+    "label": "fuzz 307",
+    "text": "\"q.r\" = [\n1,\n] # n\n__proto__ = 0x1\nx-y = 's'\nx-y = {x=1}\n\"q.r\" = {} # n\n[[a]]\n\"q.r\" = true",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 308",
+    "text": "\"q.r\" = {x=1}\na = {}\n__proto__ = {x=1} # n\na = 1979-01-01\n[p.q]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 309",
+    "text": "[p.q] # c\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "q": {} }, "a": [{}] } }
+  },
+  {
+    "label": "fuzz 310",
+    "text": "[ a ] # c\nb = {}\na = []\n[ a ] # c\nb = true\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 311",
+    "text": "b = {}\na = {x=1} # n\n[a.b]\npackage = \"\"\"m\"\"\" # n\n[a.b]\n[[p.r]]\n[ a ]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 312",
+    "text": "[a.b.c]\n[b] # c\n[b]\n\"q.r\" = 0x1\nc = \"t\" # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 313",
+    "text": "\"q.r\" = []\n[b]\n[ a ]\n\"q.r\" = 0x1\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": [], "b": {}, "a": { "q.r": 1 } } }
+  },
+  {
+    "label": "fuzz 314",
+    "text": "c = \"\"\"m\"\"\"\n[[p]]\n[b]\nx-y = x # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 315",
+    "text": "[[a]]\n[[p]]\n[b] # c\nx-y = 1979-01-01\na = x # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 316",
+    "text": "package = 1.5\npackage = -3\n[ a ]\na = 1.5\na = \"t\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 317",
+    "text": "\"q.r\" = [[]] # n\n[[a]]\nb = \"\"\"m\"\"\"\n[a.b] # c\na = x # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 318",
+    "text": "[p.q] # c\n[a.b] # c\n\"q.r\" = 's'\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "q": {} }, "a": { "b": { "q.r": "s" } } } }
+  },
+  {
+    "label": "fuzz 319",
+    "text": "c = 's' # n\n__proto__ = {} # n\n[a.b.c]\nb = 1.5",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "c": "s",
+        "__proto__": {},
+        "a": { "b": { "c": { "b": { "$unsupported": "float" } } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 320",
+    "text": "a = 1 # n\nc = x # n\nx-y = 1.5\nc = 's'\n[p.q]\n[[p.r]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 321",
+    "text": "a = \"\"\"m\"\"\"\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": "m" } }
+  },
+  {
+    "label": "fuzz 322",
+    "text": "__proto__ = [\n1,\n]",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": [1] } }
+  },
+  {
+    "label": "fuzz 323",
+    "text": "package = \"\"\"m\"\"\"\npackage = \"\"\"m\"\"\"\nx-y = 1.5\n[[a]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 324",
+    "text": "[a.b] # c\n[b]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": {} }, "b": {} } }
+  },
+  {
+    "label": "fuzz 325",
+    "text": "[[a]]\npackage = [[]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "package": [[]] }] } }
+  },
+  {
+    "label": "fuzz 326",
+    "text": "package = 1 # n\npackage = {x=1}\npackage = true\na = \"\"\"m\"\"\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 327",
+    "text": "a = []\nx-y = true\nb = 1.5\na = 's'\npackage = true\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 328",
+    "text": "[b]\n\"q.r\" = 's' # n\n[[p.r]]\npackage = 1.5\n[p.q] # c\nx-y = \"t\"\npackage = 1.5",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": { "q.r": "s" },
+        "p": {
+          "r": [{ "package": { "$unsupported": "float" } }],
+          "q": { "x-y": "t", "package": { "$unsupported": "float" } }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 329",
+    "text": "a = {}\nb = []\n\"q.r\" = \"t\" # n\nx-y = [1,2]\n[ a ]\n[[p]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 330",
+    "text": "[b]\nc = 1979-01-01\n[[a]] # c",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "c": { "$unsupported": "date" } }, "a": [{}] } }
+  },
+  {
+    "label": "fuzz 331",
+    "text": "[p.q]\n[p.q]\n__proto__ = \"t\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 332",
+    "text": "x-y = -3",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": -3 } }
+  },
+  {
+    "label": "fuzz 333",
+    "text": "[[a]]\nb = -3",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "b": -3 }] } }
+  },
+  {
+    "label": "fuzz 334",
+    "text": "[b]\nc = {x=1}",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "c": { "x": 1 } } } }
+  },
+  {
+    "label": "fuzz 335",
+    "text": "a = [\n1,\n] # n\nx-y = 1979-01-01 # n\n[b]\n[[p.r]]\npackage = x # n\n[[a]] # c\n__proto__ = -3 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 336",
+    "text": "c = [1,2] # n\n[a.b.c]\nc = [] # n\nb = [\n1,\n] # n\npackage = 's' # n\n[b]\nb = {}\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "c": [1, 2],
+        "a": { "b": { "c": { "c": [], "b": [1], "package": "s" } } },
+        "b": { "b": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 337",
+    "text": "[b] # c\nc = {}\n[[p.r]]\n__proto__ = true # n\na = {}\na = 1979-01-01 # n\n[[a]] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 338",
+    "text": "\"q.r\" = [[]]\nc = x # n\n\"q.r\" = x\nb = -3 # n\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 339",
+    "text": "__proto__ = {} # n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": {} } }
+  },
+  {
+    "label": "fuzz 340",
+    "text": "__proto__ = 's' # n\n[b]\na = -3\nc = 's' # n\n[[p.r]]\npackage = 1.5 # n\nc = 1.5 # n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": "s",
+        "b": { "a": -3, "c": "s" },
+        "p": {
+          "r": [
+            {
+              "package": { "$unsupported": "float" },
+              "c": { "$unsupported": "float" }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 341",
+    "text": "c = [\n1,\n]\nx-y = 1\npackage = {x=1} # n\nx-y = true # n\nx-y = [\n1,\n]\n[ a ]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 342",
+    "text": "\"q.r\" = 's'\nb = 1.5\nc = x # n\n\"q.r\" = []\n[p.q] # c\n[ a ]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 343",
+    "text": "x-y = [1,2] # n\na = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": [1, 2], "a": [[]] } }
+  },
+  {
+    "label": "fuzz 344",
+    "text": "x-y = -3\n[ a ] # c",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": -3, "a": {} } }
+  },
+  {
+    "label": "fuzz 345",
+    "text": "\"q.r\" = {}\nc = \"\"\"m\"\"\"\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": {}, "c": "m" } }
+  },
+  {
+    "label": "fuzz 346",
+    "text": "\"q.r\" = x\n[p.q]\n\"q.r\" = 0x1\n__proto__ = [\n1,\n]\nc = -3 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 347",
+    "text": "[[p.r]] # c\n[[p]]\n__proto__ = [\n1,\n] # n\nb = 1979-01-01\nc = [] # n\n[[p.r]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 348",
+    "text": "c = \"t\" # n\n[b]\n[[a]] # c\n[a]\n\"q.r\" = [1,2]\npackage = -3",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 349",
+    "text": "[[p.r]]\n__proto__ = -3\n[a.b.c]\n[a.b.c] # c\n__proto__ = []\n[[p]]\n[p.q] # c\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 350",
+    "text": "__proto__ = {x=1}\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": { "x": 1 } } }
+  },
+  {
+    "label": "fuzz 351",
+    "text": "package = 's'\n[[p.r]] # c",
+    "expect": "either",
+    "tomli": { "ok": { "package": "s", "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 352",
+    "text": "[b]\nx-y = 1.5 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "x-y": { "$unsupported": "float" } } } }
+  },
+  {
+    "label": "fuzz 353",
+    "text": "[a] # c\nc = {x=1}\n[b] # c\n\"q.r\" = [[]] # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "c": { "x": 1 } }, "b": { "q.r": [[]] } } }
+  },
+  {
+    "label": "fuzz 354",
+    "text": "package = -3",
+    "expect": "either",
+    "tomli": { "ok": { "package": -3 } }
+  },
+  {
+    "label": "fuzz 355",
+    "text": "\"q.r\" = 's'\nb = 0x1\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": "s", "b": 1 } }
+  },
+  {
+    "label": "fuzz 356",
+    "text": "package = \"t\" # n\n[p.q]\nx-y = 's'\n[a] # c\n\"q.r\" = 1",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": "t", "p": { "q": { "x-y": "s" } }, "a": { "q.r": 1 } }
+    }
+  },
+  {
+    "label": "fuzz 357",
+    "text": "\"q.r\" = x\n[b] # c\n__proto__ = 1\n\"q.r\" = {} # n\n\"q.r\" = \"t\" # n\n\"q.r\" = \"\"\"m\"\"\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 358",
+    "text": "x-y = []\n[a.b]\n[p.q] # c\npackage = 1979-01-01 # n\nb = 1\n[a]",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": [],
+        "a": { "b": {} },
+        "p": { "q": { "package": { "$unsupported": "date" }, "b": 1 } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 359",
+    "text": "a = [] # n\npackage = -3",
+    "expect": "either",
+    "tomli": { "ok": { "a": [], "package": -3 } }
+  },
+  {
+    "label": "fuzz 360",
+    "text": "[a]\n\"q.r\" = 0x1 # n\nc = true",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "q.r": 1, "c": true } } }
+  },
+  {
+    "label": "fuzz 361",
+    "text": "a = [[]]\nb = -3\nc = [[]]\nc = [1,2] # n\npackage = 1979-01-01",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 362",
+    "text": "c = \"\"\"m\"\"\"\n[a]\nb = [\n1,\n]\n__proto__ = 's'\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": "m", "a": { "b": [1], "__proto__": "s" } } }
+  },
+  {
+    "label": "fuzz 363",
+    "text": "x-y = true\nc = \"\"\"m\"\"\"\nc = x\n[p.q]\n[p.q]\n\"q.r\" = []",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 364",
+    "text": "[a.b]\npackage = -3 # n\na = 1.5\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "b": { "package": -3, "a": { "$unsupported": "float" } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 365",
+    "text": "\"q.r\" = {x=1} # n\na = 0x1\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "x": 1 }, "a": 1 } }
+  },
+  {
+    "label": "fuzz 366",
+    "text": "[[a]]\n\"q.r\" = {x=1}\n__proto__ = 1.5\n\"q.r\" = [[]]\n[[a]] # c\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 367",
+    "text": "package = {}\n__proto__ = 1979-01-01 # n\n__proto__ = [1,2]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 368",
+    "text": "x-y = -3\nb = \"t\"\n[a] # c\n__proto__ = 1979-01-01 # n\n[[p]]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": -3,
+        "b": "t",
+        "a": { "__proto__": { "$unsupported": "date" } },
+        "p": [{}]
+      }
+    }
+  },
+  {
+    "label": "fuzz 369",
+    "text": "package = 1.5 # n\nb = 0x1 # n\n\"q.r\" = 1.5\n[[a]]\n[a.b]\nc = {x=1} # n\n__proto__ = 1.5\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": { "$unsupported": "float" },
+        "b": 1,
+        "q.r": { "$unsupported": "float" },
+        "a": [
+          { "b": { "c": { "x": 1 }, "__proto__": { "$unsupported": "float" } } }
+        ]
+      }
+    }
+  },
+  {
+    "label": "fuzz 370",
+    "text": "__proto__ = -3 # n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": -3 } }
+  },
+  {
+    "label": "fuzz 371",
+    "text": "__proto__ = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": "s" } }
+  },
+  {
+    "label": "fuzz 372",
+    "text": "\"q.r\" = 1979-01-01\n[[p]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "$unsupported": "date" }, "p": [{}] } }
+  },
+  {
+    "label": "fuzz 373",
+    "text": "\"q.r\" = x\n[a.b] # c\n__proto__ = [] # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 374",
+    "text": "[a.b] # c\n[a.b.c] # c\na = 's' # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": { "a": "s" } } } } }
+  },
+  {
+    "label": "fuzz 375",
+    "text": "[[a]] # c\n__proto__ = {x=1} # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "__proto__": { "x": 1 } }] } }
+  },
+  {
+    "label": "fuzz 376",
+    "text": "x-y = true # n\n[b] # c\n[[a]]\n[ a ]\n[a]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 377",
+    "text": "c = -3 # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": -3 } }
+  },
+  {
+    "label": "fuzz 378",
+    "text": "\"q.r\" = 1979-01-01\nb = {}\n[a.b]\npackage = [\n1,\n]\npackage = x # n\n__proto__ = x\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 379",
+    "text": "[[a]]\n[a.b.c] # c\na = \"\"\"m\"\"\"\nx-y = true\n[p.q] # c\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": [{ "b": { "c": { "a": "m", "x-y": true } } }],
+        "p": { "q": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 380",
+    "text": "__proto__ = 1\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": 1 } }
+  },
+  {
+    "label": "fuzz 381",
+    "text": "package = 1",
+    "expect": "either",
+    "tomli": { "ok": { "package": 1 } }
+  },
+  {
+    "label": "fuzz 382",
+    "text": "[b]\n\"q.r\" = 1\n__proto__ = \"t\"\na = 1\n__proto__ = 1979-01-01\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 383",
+    "text": "[a.b.c]\n\"q.r\" = -3",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": { "q.r": -3 } } } } }
+  },
+  {
+    "label": "fuzz 384",
+    "text": "x-y = {}\nc = 1\n[a] # c\nx-y = [1,2] # n\nx-y = 's'\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 385",
+    "text": "[[a]]\nb = -3 # n\nx-y = [\n1,\n] # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "b": -3, "x-y": [1] }] } }
+  },
+  {
+    "label": "fuzz 386",
+    "text": "b = 1979-01-01 # n\npackage = [[]] # n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "$unsupported": "date" }, "package": [[]] } }
+  },
+  {
+    "label": "fuzz 387",
+    "text": "b = [1,2]\nx-y = {x=1}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": [1, 2], "x-y": { "x": 1 } } }
+  },
+  {
+    "label": "fuzz 388",
+    "text": "c = [] # n\n[a.b.c]\n[b]",
+    "expect": "either",
+    "tomli": { "ok": { "c": [], "a": { "b": { "c": {} } }, "b": {} } }
+  },
+  {
+    "label": "fuzz 389",
+    "text": "c = 0x1\nb = 1979-01-01\na = {}\nc = {x=1}\n[a] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 390",
+    "text": "c = 1979-01-01 # n\n[[p.r]]\nx-y = [[]]\n\"q.r\" = [\n1,\n]\na = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "c": { "$unsupported": "date" },
+        "p": {
+          "r": [{ "x-y": [[]], "q.r": [1], "a": { "$unsupported": "date" } }]
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 391",
+    "text": "\"q.r\" = {}\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": {} } }
+  },
+  {
+    "label": "fuzz 392",
+    "text": "__proto__ = [1,2]\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": [1, 2] } }
+  },
+  {
+    "label": "fuzz 393",
+    "text": "[a.b]\nx-y = [\n1,\n] # n\nb = []\n__proto__ = [[]]\na = x # n\nb = -3 # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 394",
+    "text": "b = true\n[[p.r]]\n__proto__ = {x=1}\nb = {}\n__proto__ = [[]] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 395",
+    "text": "[a]\n__proto__ = x\na = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 396",
+    "text": "x-y = true\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": true } }
+  },
+  {
+    "label": "fuzz 397",
+    "text": "b = []\n[[p.r]]\n[a.b.c]\n__proto__ = [1,2] # n\npackage = -3\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": [],
+        "p": { "r": [{}] },
+        "a": { "b": { "c": { "__proto__": [1, 2], "package": -3 } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 398",
+    "text": "__proto__ = {}\na = 1979-01-01 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": {}, "a": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 399",
+    "text": "c = -3\n[[p.r]] # c\npackage = [] # n",
+    "expect": "either",
+    "tomli": { "ok": { "c": -3, "p": { "r": [{ "package": [] }] } } }
+  },
+  {
+    "label": "fuzz 400",
+    "text": "[ a ] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {} } }
+  },
+  {
+    "label": "fuzz 401",
+    "text": "[[p]] # c\n[ a ]\nx-y = 0x1 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{}], "a": { "x-y": 1 } } }
+  },
+  {
+    "label": "fuzz 402",
+    "text": "[a.b.c]\nx-y = \"t\"\npackage = 's' # n\n[a] # c",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": { "x-y": "t", "package": "s" } } } } }
+  },
+  {
+    "label": "fuzz 403",
+    "text": "__proto__ = [[]] # n\n[b] # c\npackage = [1,2]",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": [[]], "b": { "package": [1, 2] } } }
+  },
+  {
+    "label": "fuzz 404",
+    "text": "b = 0x1 # n\na = 1 # n\npackage = [1,2]\npackage = [[]] # n\n[ a ] # c\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 405",
+    "text": "[b]\n[ a ]\nc = [1,2] # n\n__proto__ = [\n1,\n]\nc = x",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 406",
+    "text": "x-y = true # n\n[ a ]\nb = [1,2] # n\n[ a ]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 407",
+    "text": "a = \"t\"\n\"q.r\" = 0x1 # n\n[ a ]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 408",
+    "text": "[b]\n[ a ]\n[[p]] # c",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "a": {}, "p": [{}] } }
+  },
+  {
+    "label": "fuzz 409",
+    "text": "[ a ]\n\"q.r\" = 1.5\npackage = \"t\"\npackage = -3",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 410",
+    "text": "[[a]]\n[a.b.c]\n[p.q] # c\n[[p.r]] # c\npackage = \"\"\"m\"\"\" # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": [{ "b": { "c": {} } }],
+        "p": { "q": {}, "r": [{ "package": "m" }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 411",
+    "text": "[[a]]\n[a] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 412",
+    "text": "[a.b.c] # c\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": {} } } } }
+  },
+  {
+    "label": "fuzz 413",
+    "text": "[[p]] # c\nx-y = 's'\n[a.b.c] # c\n[a.b]\n\"q.r\" = 1.5\n[ a ]\n[b] # c\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": [{ "x-y": "s" }],
+        "a": { "b": { "c": {}, "q.r": { "$unsupported": "float" } } },
+        "b": {}
+      }
+    }
+  },
+  {
+    "label": "fuzz 414",
+    "text": "\"q.r\" = 's'\nb = \"t\"\n[[p]]\n[p.q] # c\n[[p.r]]\n[b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 415",
+    "text": "x-y = {} # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": {} } }
+  },
+  {
+    "label": "fuzz 416",
+    "text": "__proto__ = {} # n\n[a] # c\n[ a ]\n[a]\n\"q.r\" = [1,2]\nc = \"t\"\n[p.q]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 417",
+    "text": "[b]\nx-y = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "x-y": "t" } } }
+  },
+  {
+    "label": "fuzz 418",
+    "text": "[a]\nx-y = \"\"\"m\"\"\"\n[[a]] # c\nc = 1\npackage = x\n__proto__ = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 419",
+    "text": "__proto__ = 1979-01-01\n[ a ] # c\npackage = x",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 420",
+    "text": "__proto__ = {} # n\npackage = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": {}, "package": [1] } }
+  },
+  {
+    "label": "fuzz 421",
+    "text": "package = 0x1\n[p.q] # c\n[a] # c\n__proto__ = -3\nx-y = \"t\"\n[[p]]\n\"q.r\" = [[]] # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 422",
+    "text": "c = \"t\" # n\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": "t", "p": [{}] } }
+  },
+  {
+    "label": "fuzz 423",
+    "text": "\"q.r\" = x # n\n[a.b]\nc = {} # n\nx-y = 1979-01-01\na = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 424",
+    "text": "a = [\n1,\n]\nc = [\n1,\n] # n\n[a.b]\n__proto__ = {}\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 425",
+    "text": "[a.b.c]\npackage = 0x1\n__proto__ = [\n1,\n] # n\npackage = true # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 426",
+    "text": "[[p.r]]\n\"q.r\" = -3\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "r": [{ "q.r": -3 }] }, "a": [{}] } }
+  },
+  {
+    "label": "fuzz 427",
+    "text": "[b]\nc = -3\na = {x=1}\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "c": -3, "a": { "x": 1 } } } }
+  },
+  {
+    "label": "fuzz 428",
+    "text": "__proto__ = {x=1}\n\"q.r\" = []\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": { "x": 1 }, "q.r": [], "p": [{}] } }
+  },
+  {
+    "label": "fuzz 429",
+    "text": "a = 1979-01-01",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 430",
+    "text": "\"q.r\" = \"\"\"m\"\"\"\nx-y = 1.5 # n\npackage = {} # n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "q.r": "m", "x-y": { "$unsupported": "float" }, "package": {} }
+    }
+  },
+  {
+    "label": "fuzz 431",
+    "text": "\"q.r\" = 1\n[a] # c",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": 1, "a": {} } }
+  },
+  {
+    "label": "fuzz 432",
+    "text": "a = {} # n\npackage = true # n\n[a.b] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 433",
+    "text": "[a.b]\n__proto__ = 0x1 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "__proto__": 1 } } } }
+  },
+  {
+    "label": "fuzz 434",
+    "text": "[a] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {} } }
+  },
+  {
+    "label": "fuzz 435",
+    "text": "c = \"t\" # n\n[p.q]",
+    "expect": "either",
+    "tomli": { "ok": { "c": "t", "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 436",
+    "text": "[b]\nc = \"\"\"m\"\"\" # n\n[p.q] # c\na = x\n[[a]]\nx-y = [\n1,\n]\n[p.q]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 437",
+    "text": "b = [] # n\n[[p.r]] # c\n\"q.r\" = 's'\n[ a ]\nc = 0x1\nx-y = \"\"\"m\"\"\"\n[ a ] # c\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 438",
+    "text": "package = x # n\npackage = 1979-01-01\nc = 1 # n\nb = [1,2]\n\"q.r\" = 1\nb = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 439",
+    "text": "package = [1,2]\na = 1\n[b] # c\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": [1, 2], "a": 1, "b": {} } }
+  },
+  {
+    "label": "fuzz 440",
+    "text": "b = {x=1} # n\nx-y = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "x": 1 }, "x-y": [[]] } }
+  },
+  {
+    "label": "fuzz 441",
+    "text": "b = x\npackage = [\n1,\n]\na = x # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 442",
+    "text": "a = x # n\n__proto__ = \"\"\"m\"\"\" # n\nc = \"t\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 443",
+    "text": "package = [\n1,\n]\na = {x=1}\na = [\n1,\n]\n\"q.r\" = []\n[a]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 444",
+    "text": "[p.q]\nx-y = 1",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "q": { "x-y": 1 } } } }
+  },
+  {
+    "label": "fuzz 445",
+    "text": "c = \"\"\"m\"\"\"\na = 0x1 # n\nb = [1,2]\nx-y = {}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": "m", "a": 1, "b": [1, 2], "x-y": {} } }
+  },
+  {
+    "label": "fuzz 446",
+    "text": "package = []\n[a.b.c]\n[[p.r]]\n\"q.r\" = []\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": [],
+        "a": { "b": { "c": {} } },
+        "p": { "r": [{ "q.r": [] }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 447",
+    "text": "[a.b]\na = \"t\" # n\nc = [\n1,\n] # n\n\"q.r\" = [1,2] # n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "a": "t", "c": [1], "q.r": [1, 2] } } } }
+  },
+  {
+    "label": "fuzz 448",
+    "text": "b = []\npackage = \"\"\"m\"\"\" # n\n__proto__ = true # n\n[a]\n[ a ] # c\nx-y = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 449",
+    "text": "[[p]]\nb = 1.5",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{ "b": { "$unsupported": "float" } }] } }
+  },
+  {
+    "label": "fuzz 450",
+    "text": "[b]\n[b]\n__proto__ = 1.5\na = []\na = 's' # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 451",
+    "text": "x-y = [\n1,\n]\n[[p.r]]\n[[a]] # c\n\"q.r\" = 1.5 # n\n\"q.r\" = {}\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 452",
+    "text": "[[p]] # c\nb = 's' # n\n__proto__ = true\n[p.q]\npackage = x # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 453",
+    "text": "[b]\n[[p]]\n[[p.r]]\n[p.q]\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "p": [{ "r": [{}], "q": {} }, {}] } }
+  },
+  {
+    "label": "fuzz 454",
+    "text": "[[a]]\n[[p]]\npackage = [\n1,\n]\n[[p.r]] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{}], "p": [{ "package": [1], "r": [{}] }] } }
+  },
+  {
+    "label": "fuzz 455",
+    "text": "[[a]] # c\nx-y = {}\nb = 1 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": [{ "x-y": {}, "b": 1 }] } }
+  },
+  {
+    "label": "fuzz 456",
+    "text": "[[p.r]] # c\n\"q.r\" = [1,2] # n\n__proto__ = true\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "r": [{ "q.r": [1, 2], "__proto__": true }] } } }
+  },
+  {
+    "label": "fuzz 457",
+    "text": "package = [1,2]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": [1, 2] } }
+  },
+  {
+    "label": "fuzz 458",
+    "text": "[[p.r]]\npackage = 's'\nx-y = \"\"\"m\"\"\"\nx-y = [\n1,\n]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 459",
+    "text": "b = [\n1,\n]\n[a.b.c]\n[[a]]\n\"q.r\" = true\n[ a ]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 460",
+    "text": "[b] # c\nx-y = {} # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "x-y": {} } } }
+  },
+  {
+    "label": "fuzz 461",
+    "text": "b = \"\"\"m\"\"\"\nb = \"t\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 462",
+    "text": "\"q.r\" = true # n\n\"q.r\" = {x=1}\npackage = [[]] # n\nx-y = 1.5\n\"q.r\" = {}\n[[a]] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 463",
+    "text": "x-y = \"\"\"m\"\"\"\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": "m" } }
+  },
+  {
+    "label": "fuzz 464",
+    "text": "[a.b.c]\na = 1979-01-01 # n\nx-y = 1.5 # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": {
+          "b": {
+            "c": {
+              "a": { "$unsupported": "date" },
+              "x-y": { "$unsupported": "float" }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 465",
+    "text": "[[a]]\nb = 1979-01-01\n[ a ] # c\nx-y = [[]]\nb = [[]] # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 466",
+    "text": "x-y = -3 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": -3 } }
+  },
+  {
+    "label": "fuzz 467",
+    "text": "[a] # c\n__proto__ = \"\"\"m\"\"\"\n[a]\nb = [1,2]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 468",
+    "text": "[a]\n__proto__ = 1.5\n[a.b.c]\npackage = [1,2]\nx-y = x\n[p.q]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 469",
+    "text": "x-y = [[]]\nx-y = true\na = true\na = 1.5\na = 1.5 # n\n[a] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 470",
+    "text": "\"q.r\" = 1.5\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 471",
+    "text": "[a] # c\nc = []\nx-y = [\n1,\n]\nb = \"\"\"m\"\"\"\n[[a]]\nc = 1.5 # n\n[b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 472",
+    "text": "c = 1979-01-01\npackage = \"\"\"m\"\"\" # n\nb = \"\"\"m\"\"\"\nb = 1.5\nc = 1\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 473",
+    "text": "b = [1,2]\nx-y = 1979-01-01\n[a.b.c] # c\n\"q.r\" = 1.5\nc = []\n[b]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 474",
+    "text": "__proto__ = 1.5\n\"q.r\" = {x=1}\na = 1979-01-01\npackage = \"t\"\n[a.b]\nx-y = true # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 475",
+    "text": "__proto__ = \"\"\"m\"\"\"\nb = x\n__proto__ = \"t\" # n\nc = [[]] # n\n\"q.r\" = 1\n[[a]] # c\nx-y = 1979-01-01\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 476",
+    "text": "__proto__ = [] # n\n\"q.r\" = 0x1 # n\n[[p.r]] # c\nc = [\n1,\n]\nb = \"t\"\nb = \"\"\"m\"\"\"\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 477",
+    "text": "c = \"t\" # n\nc = 0x1\nx-y = 's'\n[a.b.c] # c\n[[p]]\n[ a ]\nc = 's' # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 478",
+    "text": "[p.q]\n\"q.r\" = 1.5 # n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "q": { "q.r": { "$unsupported": "float" } } } } }
+  },
+  {
+    "label": "fuzz 479",
+    "text": "\"q.r\" = 1.5\n[[p.r]] # c\nx-y = 1.5\nc = -3 # n\n__proto__ = true\na = [1,2]",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "q.r": { "$unsupported": "float" },
+        "p": {
+          "r": [
+            {
+              "x-y": { "$unsupported": "float" },
+              "c": -3,
+              "__proto__": true,
+              "a": [1, 2]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 480",
+    "text": "[[p.r]] # c\nb = {x=1}\npackage = [1,2]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "p": { "r": [{ "b": { "x": 1 }, "package": [1, 2] }] } }
+    }
+  },
+  {
+    "label": "fuzz 481",
+    "text": "package = 1979-01-01\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 482",
+    "text": "[b]\n\"q.r\" = true\nb = [1,2]\n[[p.r]]\n[[p.r]] # c\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": { "q.r": true, "b": [1, 2] }, "p": { "r": [{}, {}] } }
+    }
+  },
+  {
+    "label": "fuzz 483",
+    "text": "\"q.r\" = [1,2]\na = -3 # n\nb = 0x1 # n\nb = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 484",
+    "text": "__proto__ = 1979-01-01 # n\na = 's'\n[[p]] # c\nb = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": { "$unsupported": "date" },
+        "a": "s",
+        "p": [{ "b": [1] }]
+      }
+    }
+  },
+  {
+    "label": "fuzz 485",
+    "text": "c = {}\n__proto__ = x\nb = []\nx-y = 1\n[[p.r]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 486",
+    "text": "\"q.r\" = \"\"\"m\"\"\"\nb = 's' # n\n[[p.r]]\nx-y = 1.5\npackage = true\nb = [1,2]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "q.r": "m",
+        "b": "s",
+        "p": {
+          "r": [
+            { "x-y": { "$unsupported": "float" }, "package": true, "b": [1, 2] }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 487",
+    "text": "__proto__ = []\npackage = 1.5\nb = []\n[ a ] # c\nc = 1\na = \"\"\"m\"\"\" # n\nx-y = []",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": [],
+        "package": { "$unsupported": "float" },
+        "b": [],
+        "a": { "c": 1, "a": "m", "x-y": [] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 488",
+    "text": "\"q.r\" = {}\n__proto__ = []\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": {}, "__proto__": [] } }
+  },
+  {
+    "label": "fuzz 489",
+    "text": "\"q.r\" = -3",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": -3 } }
+  },
+  {
+    "label": "fuzz 490",
+    "text": "__proto__ = [\n1,\n]\n[a] # c\n__proto__ = {x=1}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": [1], "a": { "__proto__": { "x": 1 } } } }
+  },
+  {
+    "label": "fuzz 491",
+    "text": "[ a ]\nx-y = -3\n[a.b.c]\npackage = \"t\"",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "x-y": -3, "b": { "c": { "package": "t" } } } } }
+  },
+  {
+    "label": "fuzz 492",
+    "text": "package = [\n1,\n]\n[ a ]\n[b] # c\nc = -3\n[a] # c\nx-y = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 493",
+    "text": "x-y = 0x1\n[a.b.c]\nx-y = -3\npackage = -3\n[[a]]\n[a] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 494",
+    "text": "[[a]]\n[a.b.c]\n\"q.r\" = [\n1,\n]\n__proto__ = 1979-01-01\n__proto__ = \"\"\"m\"\"\" # n\nb = 1979-01-01 # n\n[[p.r]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 495",
+    "text": "[a.b.c]\nx-y = {x=1}\n[a.b.c]\nb = {} # n\nb = 1.5\npackage = 1",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 496",
+    "text": "[a] # c\na = [1,2]\n[a.b.c] # c\nc = 1\n\"q.r\" = 1.5\na = 1.5 # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": {
+          "a": [1, 2],
+          "b": {
+            "c": {
+              "c": 1,
+              "q.r": { "$unsupported": "float" },
+              "a": { "$unsupported": "float" }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 497",
+    "text": "a = 1.5",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 498",
+    "text": "x-y = {} # n\n\"q.r\" = 1979-01-01\nc = \"\"\"m\"\"\" # n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "x-y": {}, "q.r": { "$unsupported": "date" }, "c": "m" }
+    }
+  },
+  {
+    "label": "fuzz 499",
+    "text": "[a.b.c]\n[[a]] # c\n[ a ]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 500",
+    "text": "b = true\nc = {x=1}\n[a]\n[[a]]\n[a.b] # c\n__proto__ = 1979-01-01\npackage = -3 # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 501",
+    "text": "a = 1979-01-01\n__proto__ = []\nc = 's'\nc = 1.5\n[b]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 502",
+    "text": "c = 1 # n\npackage = {x=1} # n\n[[p]] # c",
+    "expect": "either",
+    "tomli": { "ok": { "c": 1, "package": { "x": 1 }, "p": [{}] } }
+  },
+  {
+    "label": "fuzz 503",
+    "text": "x-y = [\n1,\n]\na = 's'\nb = x # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 504",
+    "text": "b = x # n\n[a.b.c]\npackage = true\nc = true # n\na = [[]] # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 505",
+    "text": "c = \"\"\"m\"\"\"",
+    "expect": "either",
+    "tomli": { "ok": { "c": "m" } }
+  },
+  {
+    "label": "fuzz 506",
+    "text": "c = 0x1\n__proto__ = [[]]\n\"q.r\" = [1,2] # n\n\"q.r\" = 's'\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 507",
+    "text": "package = -3\n__proto__ = 0x1\npackage = \"\"\"m\"\"\" # n\n[[p]] # c\nx-y = [\n1,\n]\n\"q.r\" = x\nb = \"\"\"m\"\"\"\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 508",
+    "text": "a = x\nc = \"t\"\n[a]\npackage = {}\nc = [[]] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 509",
+    "text": "\"q.r\" = -3 # n\npackage = 1.5\nb = \"t\"\nb = 1 # n\n[a.b.c] # c\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 510",
+    "text": "[a.b]\na = {}\nx-y = [\n1,\n]\n[a.b]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 511",
+    "text": "package = x\nb = 1979-01-01",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 512",
+    "text": "package = 's'\n[p.q] # c\n[[a]]\na = 1",
+    "expect": "either",
+    "tomli": { "ok": { "package": "s", "p": { "q": {} }, "a": [{ "a": 1 }] } }
+  },
+  {
+    "label": "fuzz 513",
+    "text": "b = {x=1}",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "x": 1 } } }
+  },
+  {
+    "label": "fuzz 514",
+    "text": "package = []\nb = x # n\n[[a]] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 515",
+    "text": "[[p.r]]\nc = [] # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "r": [{ "c": [] }] } } }
+  },
+  {
+    "label": "fuzz 516",
+    "text": "[[p.r]] # c\n\"q.r\" = -3 # n\n[[p.r]]\npackage = 1979-01-01\nx-y = [[]] # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": {
+          "r": [
+            { "q.r": -3 },
+            { "package": { "$unsupported": "date" }, "x-y": [[]] }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 517",
+    "text": "x-y = 1979-01-01\nc = \"t\"\n[ a ] # c\n__proto__ = 1\n[[p]]",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": { "$unsupported": "date" },
+        "c": "t",
+        "a": { "__proto__": 1 },
+        "p": [{}]
+      }
+    }
+  },
+  {
+    "label": "fuzz 518",
+    "text": "b = 1\nb = [1,2] # n\na = 1\n\"q.r\" = 1 # n\nc = [\n1,\n]\n[a]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 519",
+    "text": "b = [1,2]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": [1, 2] } }
+  },
+  {
+    "label": "fuzz 520",
+    "text": "b = [\n1,\n] # n\n[a.b.c]\n\"q.r\" = [\n1,\n] # n\n[[p]]\nb = 1.5",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": [1],
+        "a": { "b": { "c": { "q.r": [1] } } },
+        "p": [{ "b": { "$unsupported": "float" } }]
+      }
+    }
+  },
+  {
+    "label": "fuzz 521",
+    "text": "[a] # c\n[a.b] # c\n[b]\npackage = [[]]\n[a.b.c] # c\n[[a]] # c\n\"q.r\" = 1 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 522",
+    "text": "c = {x=1}\n\"q.r\" = 1\n\"q.r\" = [1,2]\n[[p.r]] # c\n[a]\n[[p.r]]\nb = 1979-01-01 # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 523",
+    "text": "x-y = true\nc = [\n1,\n] # n\nb = true\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": true, "c": [1], "b": true } }
+  },
+  {
+    "label": "fuzz 524",
+    "text": "__proto__ = {x=1}\n[ a ]\n__proto__ = [1,2] # n\nx-y = [[]]\na = []\nx-y = 0x1\na = \"\"\"m\"\"\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 525",
+    "text": "[a]\na = \"\"\"m\"\"\"\npackage = {x=1} # n\nb = 1.5\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": {
+          "a": "m",
+          "package": { "x": 1 },
+          "b": { "$unsupported": "float" }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 526",
+    "text": "[b]\n__proto__ = 1979-01-01 # n\n[b] # c\n__proto__ = \"t\"\n[[a]]\nc = {}\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 527",
+    "text": "[ a ]\n[b] # c",
+    "expect": "either",
+    "tomli": { "ok": { "a": {}, "b": {} } }
+  },
+  {
+    "label": "fuzz 528",
+    "text": "a = 1979-01-01 # n\n\"q.r\" = 0x1\nx-y = x",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 529",
+    "text": "[a.b.c] # c\nb = 0x1\npackage = [\n1,\n]\nx-y = 's'\na = 1 # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "b": { "c": { "b": 1, "package": [1], "x-y": "s", "a": 1 } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 530",
+    "text": "__proto__ = 1\n__proto__ = -3\n\"q.r\" = -3 # n\n__proto__ = \"\"\"m\"\"\"\nb = \"t\"\n[p.q] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 531",
+    "text": "[[p]]\nb = 0x1\n[[a]] # c\na = [[]] # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{ "b": 1 }], "a": [{ "a": [[]] }] } }
+  },
+  {
+    "label": "fuzz 532",
+    "text": "c = {x=1} # n\n[p.q]",
+    "expect": "either",
+    "tomli": { "ok": { "c": { "x": 1 }, "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 533",
+    "text": "b = \"t\"\n\"q.r\" = true\nb = \"t\"\nx-y = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 534",
+    "text": "package = 1.5\n[[p.r]] # c\nx-y = 's'\nx-y = [1,2] # n\npackage = [\n1,\n]\n__proto__ = [1,2] # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 535",
+    "text": "x-y = 0x1 # n\nx-y = []\nb = []\na = [1,2]\nx-y = 1.5\nx-y = \"\"\"m\"\"\" # n\na = [\n1,\n]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 536",
+    "text": "x-y = [\n1,\n] # n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": [1] } }
+  },
+  {
+    "label": "fuzz 537",
+    "text": "[[p]]\nc = [1,2] # n\n[[p.r]]\n[p.q]\n__proto__ = []\n\"q.r\" = true # n\nb = 1979-01-01\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": [
+          {
+            "c": [1, 2],
+            "r": [{}],
+            "q": {
+              "__proto__": [],
+              "q.r": true,
+              "b": { "$unsupported": "date" }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "fuzz 538",
+    "text": "[[a]]\npackage = []\nx-y = x\nx-y = 1979-01-01\npackage = \"t\"\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 539",
+    "text": "\"q.r\" = [1,2] # n\n[a] # c\n__proto__ = [\n1,\n]\nx-y = [\n1,\n]\n[ a ]\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 540",
+    "text": "[[p]]\n[a.b] # c\n__proto__ = -3\nc = -3 # n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{}], "a": { "b": { "__proto__": -3, "c": -3 } } } }
+  },
+  {
+    "label": "fuzz 541",
+    "text": "a = 1979-01-01 # n\nx-y = 's'\n\"q.r\" = [\n1,\n]\n[p.q]\npackage = true # n\n__proto__ = true\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "$unsupported": "date" },
+        "x-y": "s",
+        "q.r": [1],
+        "p": { "q": { "package": true, "__proto__": true }, "r": [{}] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 542",
+    "text": "x-y = true # n\npackage = true # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": true, "package": true } }
+  },
+  {
+    "label": "fuzz 543",
+    "text": "\"q.r\" = {x=1} # n\n[a] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "x": 1 }, "a": {} } }
+  },
+  {
+    "label": "fuzz 544",
+    "text": "[b] # c\n[[a]] # c\na = \"\"\"m\"\"\"\n[[p.r]]\n[ a ]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 545",
+    "text": "[a]\na = 1979-01-01\na = 1.5\nb = -3\n__proto__ = {x=1}\n[p.q] # c\nb = 1979-01-01 # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 546",
+    "text": "[p.q] # c\na = 1\n[a.b] # c\n[[p]] # c\n[a] # c\nx-y = [[]] # n\n[[p]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 547",
+    "text": "b = 's'\na = true\n[a.b.c] # c\n\"q.r\" = []\npackage = true\n__proto__ = 1.5\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 548",
+    "text": "b = [\n1,\n] # n\n__proto__ = 1.5 # n",
+    "expect": "either",
+    "tomli": { "ok": { "b": [1], "__proto__": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 549",
+    "text": "\"q.r\" = {}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": {} } }
+  },
+  {
+    "label": "fuzz 550",
+    "text": "[[p]]\nc = [1,2]\n\"q.r\" = [\n1,\n]\na = true # n\n[a.b] # c\n[a.b.c]\n[[p]] # c\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": [{ "c": [1, 2], "q.r": [1], "a": true }, {}],
+        "a": { "b": { "c": {} } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 551",
+    "text": "b = \"t\"\n__proto__ = 's'\n[p.q]",
+    "expect": "either",
+    "tomli": { "ok": { "b": "t", "__proto__": "s", "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 552",
+    "text": "a = 0x1\n[p.q]\n[a.b.c] # c\n\"q.r\" = {} # n\n[a]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 553",
+    "text": "[[a]]\n__proto__ = 1.5\n\"q.r\" = [[]] # n\n\"q.r\" = -3 # n\n[[a]]\n[[a]]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 554",
+    "text": "[p.q]\nx-y = 's'\n[a]\na = []\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": { "q": { "x-y": "s" } }, "a": { "a": [] } } }
+  },
+  {
+    "label": "fuzz 555",
+    "text": "b = true\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": true } }
+  },
+  {
+    "label": "fuzz 556",
+    "text": "package = [1,2] # n\n__proto__ = [\n1,\n] # n\nb = 's'\n\"q.r\" = [\n1,\n] # n\n[p.q]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": [1, 2],
+        "__proto__": [1],
+        "b": "s",
+        "q.r": [1],
+        "p": { "q": {} }
+      }
+    }
+  },
+  {
+    "label": "fuzz 557",
+    "text": "[a.b]\n[[p]]\na = {x=1}\nb = [\n1,\n] # n\n[p.q]",
+    "expect": "either",
+    "tomli": {
+      "ok": { "a": { "b": {} }, "p": [{ "a": { "x": 1 }, "b": [1], "q": {} }] }
+    }
+  },
+  {
+    "label": "fuzz 558",
+    "text": "\"q.r\" = 1979-01-01\n\"q.r\" = 1979-01-01 # n\n[[p.r]] # c\n[[p.r]] # c\nc = [1,2]\n[b] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 559",
+    "text": "\"q.r\" = x\nx-y = {x=1}\n\"q.r\" = [] # n\n\"q.r\" = \"\"\"m\"\"\" # n\npackage = -3\na = 1.5 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 560",
+    "text": "[b] # c\n[[p]]\nb = -3\n[a.b.c]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": {}, "p": [{ "b": -3 }], "a": { "b": { "c": {} } } }
+    }
+  },
+  {
+    "label": "fuzz 561",
+    "text": "package = [\n1,\n] # n\nx-y = -3 # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": [1], "x-y": -3 } }
+  },
+  {
+    "label": "fuzz 562",
+    "text": "[[p.r]] # c\nb = x # n\nc = [[]] # n\na = 1979-01-01\n[[a]] # c\n__proto__ = \"\"\"m\"\"\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 563",
+    "text": "[a.b.c]\n[b] # c\nx-y = {} # n\n__proto__ = \"t\" # n\na = 1.5 # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": { "b": { "c": {} } },
+        "b": { "x-y": {}, "__proto__": "t", "a": { "$unsupported": "float" } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 564",
+    "text": "[b] # c\nb = {x=1} # n\n[a]\na = 's' # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "b": { "x": 1 } }, "a": { "a": "s" } } }
+  },
+  {
+    "label": "fuzz 565",
+    "text": "package = x",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 566",
+    "text": "[a.b]\n[[a]]\nx-y = 1 # n\npackage = -3\n[b]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 567",
+    "text": "x-y = 1\n[a.b]\na = true\nb = [\n1,\n]\n[a] # c\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": 1, "a": { "b": { "a": true, "b": [1] } } } }
+  },
+  {
+    "label": "fuzz 568",
+    "text": "c = [\n1,\n]\nx-y = 1.5\npackage = [1,2]\nc = [1,2] # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 569",
+    "text": "package = [] # n\nc = x\na = [[]] # n\n\"q.r\" = true # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 570",
+    "text": "[b]\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": {} } }
+  },
+  {
+    "label": "fuzz 571",
+    "text": "[[p]]\npackage = x # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 572",
+    "text": "b = \"t\"\na = 0x1 # n\n[p.q]\n\"q.r\" = 0x1\n[a]\n[b]\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 573",
+    "text": "b = [1,2]\n[a.b.c]\npackage = {}\nb = 0x1\n[ a ]\npackage = 's'\n[a] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 574",
+    "text": "\"q.r\" = 0x1 # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": 1 } }
+  },
+  {
+    "label": "fuzz 575",
+    "text": "[b] # c\n[[p]]\n\"q.r\" = 0x1\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "p": [{ "q.r": 1 }] } }
+  },
+  {
+    "label": "fuzz 576",
+    "text": "x-y = 's'\n[[a]]\nb = [1,2]\nb = [\n1,\n] # n\n\"q.r\" = true # n\nx-y = 's'\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 577",
+    "text": "package = 1979-01-01 # n",
+    "expect": "either",
+    "tomli": { "ok": { "package": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 578",
+    "text": "__proto__ = 's' # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": "s" } }
+  },
+  {
+    "label": "fuzz 579",
+    "text": "[a.b.c] # c",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": { "c": {} } } } }
+  },
+  {
+    "label": "fuzz 580",
+    "text": "a = 0x1\npackage = {}\na = []\nx-y = \"t\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 581",
+    "text": "\"q.r\" = [1,2]\npackage = {}\nc = [1,2]\nx-y = 's' # n\n[a.b.c] # c\n__proto__ = 1.5\nc = true",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "q.r": [1, 2],
+        "package": {},
+        "c": [1, 2],
+        "x-y": "s",
+        "a": {
+          "b": { "c": { "__proto__": { "$unsupported": "float" }, "c": true } }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 582",
+    "text": "[[a]]\npackage = {x=1} # n\n[a.b] # c\n\"q.r\" = true # n\n[a]\n[p.q]\nx-y = 1979-01-01 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 583",
+    "text": "\"q.r\" = \"\"\"m\"\"\"\n\"q.r\" = true\n[[a]] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 584",
+    "text": "x-y = [] # n\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": [] } }
+  },
+  {
+    "label": "fuzz 585",
+    "text": "a = {} # n\n[a.b]\npackage = x # n\n[p.q] # c\n[[p]]\n\"q.r\" = -3\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 586",
+    "text": "[[p]]",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{}] } }
+  },
+  {
+    "label": "fuzz 587",
+    "text": "b = [\n1,\n]\n[a.b.c]\npackage = true\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": [1], "a": { "b": { "c": { "package": true } } } } }
+  },
+  {
+    "label": "fuzz 588",
+    "text": "a = \"t\"\nc = 1.5\n[[p.r]] # c\na = \"\"\"m\"\"\"",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": "t",
+        "c": { "$unsupported": "float" },
+        "p": { "r": [{ "a": "m" }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 589",
+    "text": "[[p.r]]\n[ a ] # c\n__proto__ = true\na = [\n1,\n]\npackage = -3\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "p": { "r": [{}] },
+        "a": { "__proto__": true, "a": [1], "package": -3 }
+      }
+    }
+  },
+  {
+    "label": "fuzz 590",
+    "text": "x-y = -3\npackage = 1979-01-01 # n\n[a.b]\npackage = true\n\"q.r\" = {}\n__proto__ = {x=1} # n\nx-y = 1979-01-01 # n\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": -3,
+        "package": { "$unsupported": "date" },
+        "a": {
+          "b": {
+            "package": true,
+            "q.r": {},
+            "__proto__": { "x": 1 },
+            "x-y": { "$unsupported": "date" }
+          }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 591",
+    "text": "x-y = 1.5\n\"q.r\" = [1,2]\n[[p.r]]\nb = true # n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": { "$unsupported": "float" },
+        "q.r": [1, 2],
+        "p": { "r": [{ "b": true }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 592",
+    "text": "\"q.r\" = 's'\n[[p]]\n__proto__ = {}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": "s", "p": [{ "__proto__": {} }] } }
+  },
+  {
+    "label": "fuzz 593",
+    "text": "package = []\nx-y = []\n__proto__ = [1,2]\n\"q.r\" = 0x1\n[a.b]\nx-y = {x=1}\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": [],
+        "x-y": [],
+        "__proto__": [1, 2],
+        "q.r": 1,
+        "a": { "b": { "x-y": { "x": 1 } } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 594",
+    "text": "[a.b.c]\n[a] # c\n__proto__ = x\n[a.b]\n\"q.r\" = -3",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 595",
+    "text": "[a.b]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 596",
+    "text": "\"q.r\" = x\n[b] # c\npackage = 1979-01-01\n[[p]] # c\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 597",
+    "text": "b = {x=1}\nb = [\n1,\n]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 598",
+    "text": "b = 1.5\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "$unsupported": "float" } } }
+  },
+  {
+    "label": "fuzz 599",
+    "text": "x-y = \"t\"\n[a.b]\n\"q.r\" = {x=1} # n\nb = {}\n[[p.r]]\nc = {}",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": "t",
+        "a": { "b": { "q.r": { "x": 1 }, "b": {} } },
+        "p": { "r": [{ "c": {} }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 600",
+    "text": "\"q.r\" = []\na = {}\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": [], "a": {} } }
+  },
+  {
+    "label": "fuzz 601",
+    "text": "[b]\na = -3\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "a": -3 } } }
+  },
+  {
+    "label": "fuzz 602",
+    "text": "__proto__ = [1,2]\n[b]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": [1, 2], "b": {} } }
+  },
+  {
+    "label": "fuzz 603",
+    "text": "__proto__ = \"\"\"m\"\"\"\npackage = [\n1,\n] # n\n[ a ]\n[ a ]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 604",
+    "text": "a = [1,2]\n[b]\n[a.b.c]\n__proto__ = true # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 605",
+    "text": "x-y = 1\na = [[]] # n\nx-y = [\n1,\n]\n__proto__ = {x=1}\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 606",
+    "text": "[[p.r]]\n[p.q]\n[[a]]\npackage = true",
+    "expect": "either",
+    "tomli": {
+      "ok": { "p": { "r": [{}], "q": {} }, "a": [{ "package": true }] }
+    }
+  },
+  {
+    "label": "fuzz 607",
+    "text": "[b] # c\n[[a]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "a": [{}] } }
+  },
+  {
+    "label": "fuzz 608",
+    "text": "c = 1.5\nc = 1.5\nc = \"\"\"m\"\"\"\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 609",
+    "text": "[[p.r]] # c\npackage = \"\"\"m\"\"\"\n[[p.r]] # c\npackage = \"\"\"m\"\"\"",
+    "expect": "either",
+    "tomli": {
+      "ok": { "p": { "r": [{ "package": "m" }, { "package": "m" }] } }
+    }
+  },
+  {
+    "label": "fuzz 610",
+    "text": "package = 1979-01-01\na = 1.5\n[[p]]\npackage = 1979-01-01\nc = [\n1,\n]\na = 1979-01-01 # n\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": { "$unsupported": "date" },
+        "a": { "$unsupported": "float" },
+        "p": [
+          {
+            "package": { "$unsupported": "date" },
+            "c": [1],
+            "a": { "$unsupported": "date" },
+            "r": [{}]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "fuzz 611",
+    "text": "[b] # c\n[[p.r]]\nc = true",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "p": { "r": [{ "c": true }] } } }
+  },
+  {
+    "label": "fuzz 612",
+    "text": "c = [1,2]\n\"q.r\" = 1\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": [1, 2], "q.r": 1 } }
+  },
+  {
+    "label": "fuzz 613",
+    "text": "c = [1,2] # n\nx-y = x\n[[p.r]]\nb = [[]]\n__proto__ = x\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 614",
+    "text": "c = 0x1\n[a.b.c] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": 1, "a": { "b": { "c": {} } } } }
+  },
+  {
+    "label": "fuzz 615",
+    "text": "__proto__ = \"t\"\n[a]\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": "t", "a": {} } }
+  },
+  {
+    "label": "fuzz 616",
+    "text": "__proto__ = -3\n[a]\n__proto__ = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": -3, "a": { "__proto__": "t" } } }
+  },
+  {
+    "label": "fuzz 617",
+    "text": "[[p.r]]\npackage = 1.5\n[b]\n__proto__ = []\nc = \"t\"\n[[p.r]] # c\n[[p]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 618",
+    "text": "package = 1.5\npackage = \"\"\"m\"\"\" # n\nx-y = \"t\"\n__proto__ = [[]] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 619",
+    "text": "c = \"t\"\n[[p]]\n\"q.r\" = {x=1}\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": "t", "p": [{ "q.r": { "x": 1 } }] } }
+  },
+  {
+    "label": "fuzz 620",
+    "text": "x-y = [\n1,\n]\n[a.b]\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": [1], "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 621",
+    "text": "c = \"t\" # n\n[[p.r]]\npackage = \"t\" # n\nx-y = 0x1\n__proto__ = [\n1,\n]\nb = \"t\"\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "c": "t",
+        "p": { "r": [{ "package": "t", "x-y": 1, "__proto__": [1], "b": "t" }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 622",
+    "text": "package = {} # n\n[p.q] # c\n[b]\n[[a]]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": {}, "p": { "q": {} }, "b": {}, "a": [{}] } }
+  },
+  {
+    "label": "fuzz 623",
+    "text": "package = 1 # n\n[[p]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": 1, "p": [{}] } }
+  },
+  {
+    "label": "fuzz 624",
+    "text": "package = [[]]\nc = [[]]\n[p.q]\na = 's'\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "package": [[]], "c": [[]], "p": { "q": { "a": "s" } } }
+    }
+  },
+  {
+    "label": "fuzz 625",
+    "text": "[[p]] # c\n[ a ] # c\n__proto__ = 1.5 # n\npackage = 0x1\n__proto__ = \"\"\"m\"\"\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 626",
+    "text": "[a]\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": {}, "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 627",
+    "text": "\"q.r\" = 's'",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": "s" } }
+  },
+  {
+    "label": "fuzz 628",
+    "text": "[a.b] # c\n[a]\nx-y = 1.5\npackage = \"t\" # n\n__proto__ = 's' # n\n\"q.r\" = \"t\"\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "a": {
+          "b": {},
+          "x-y": { "$unsupported": "float" },
+          "package": "t",
+          "__proto__": "s",
+          "q.r": "t"
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 629",
+    "text": "a = 1.5 # n\nc = [1,2]\na = {}\nx-y = 0x1 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 630",
+    "text": "[a.b.c]\n[a] # c\n[p.q]\nb = \"\"\"m\"\"\" # n\n\"q.r\" = []\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "a": { "b": { "c": {} } }, "p": { "q": { "b": "m", "q.r": [] } } }
+    }
+  },
+  {
+    "label": "fuzz 631",
+    "text": "c = {x=1}\n[a.b]\nx-y = true\npackage = -3\npackage = [1,2] # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 632",
+    "text": "\"q.r\" = 1 # n\n[ a ] # c\n\"q.r\" = [\n1,\n]\n\"q.r\" = true\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 633",
+    "text": "b = [[]] # n\nb = 1\n\"q.r\" = 1.5\n[ a ]\n__proto__ = 1.5\nb = x # n\n\"q.r\" = x # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 634",
+    "text": "a = {}\na = 1.5 # n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 635",
+    "text": "x-y = \"t\"\n[b]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": "t", "b": {} } }
+  },
+  {
+    "label": "fuzz 636",
+    "text": "c = {x=1}\nb = []\na = 's'\n__proto__ = x",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 637",
+    "text": "a = true\n[p.q]\n[a.b]\nx-y = true",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 638",
+    "text": "package = {x=1}\n[a.b]\n\"q.r\" = 1979-01-01\na = x\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 639",
+    "text": "\"q.r\" = {x=1}\n[p.q] # c\npackage = 1 # n\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": { "x": 1 }, "p": { "q": { "package": 1 } } } }
+  },
+  {
+    "label": "fuzz 640",
+    "text": "__proto__ = 1\n[a.b.c]\n[[p.r]] # c\n__proto__ = [[]]\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": 1,
+        "a": { "b": { "c": {} } },
+        "p": { "r": [{ "__proto__": [[]] }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 641",
+    "text": "x-y = \"\"\"m\"\"\" # n\n[[p]]\nb = {}\n[b]\na = 's'\n[[p.r]]\n\"q.r\" = [\n1,\n]\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": "m",
+        "p": [{ "b": {}, "r": [{ "q.r": [1] }] }],
+        "b": { "a": "s" }
+      }
+    }
+  },
+  {
+    "label": "fuzz 642",
+    "text": "b = [[]] # n\n[p.q]\n[a]",
+    "expect": "either",
+    "tomli": { "ok": { "b": [[]], "p": { "q": {} }, "a": {} } }
+  },
+  {
+    "label": "fuzz 643",
+    "text": "__proto__ = 1.5\nc = [\n1,\n]\n[[p]]\nb = 0x1\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "__proto__": { "$unsupported": "float" },
+        "c": [1],
+        "p": [{ "b": 1 }]
+      }
+    }
+  },
+  {
+    "label": "fuzz 644",
+    "text": "c = 1\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": 1 } }
+  },
+  {
+    "label": "fuzz 645",
+    "text": "package = 's'\nx-y = \"t\"\n\"q.r\" = 's' # n\n[a.b.c] # c\n\"q.r\" = 1979-01-01\n[p.q] # c\n[p.q] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 646",
+    "text": "__proto__ = []\n\"q.r\" = 's' # n\n[a.b] # c\npackage = []\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "__proto__": [], "q.r": "s", "a": { "b": { "package": [] } } }
+    }
+  },
+  {
+    "label": "fuzz 647",
+    "text": "b = 0x1\nx-y = [[]]\n[p.q]\na = \"t\"\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": 1, "x-y": [[]], "p": { "q": { "a": "t" } } } }
+  },
+  {
+    "label": "fuzz 648",
+    "text": "\"q.r\" = [\n1,\n]\n[[a]]\n__proto__ = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "q.r": [1], "a": [{ "__proto__": { "$unsupported": "date" } }] }
+    }
+  },
+  {
+    "label": "fuzz 649",
+    "text": "package = x\n__proto__ = true # n\n[p.q]\nx-y = x # n\n\"q.r\" = []\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 650",
+    "text": "x-y = 1.5 # n\npackage = x\nc = \"\"\"m\"\"\" # n\nc = 1979-01-01\nx-y = 1.5\na = 0x1\nx-y = 1.5\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 651",
+    "text": "package = [[]]\n__proto__ = 1979-01-01 # n\n\"q.r\" = x # n\n[a.b]\n[a.b] # c\nb = 0x1 # n\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 652",
+    "text": "[[a]] # c\nx-y = []\n[ a ] # c\nc = {} # n\nc = 1979-01-01\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 653",
+    "text": "\"q.r\" = 1.5\n[a.b.c] # c\na = {x=1}\nc = 1.5 # n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "q.r": { "$unsupported": "float" },
+        "a": {
+          "b": { "c": { "a": { "x": 1 }, "c": { "$unsupported": "float" } } }
+        }
+      }
+    }
+  },
+  {
+    "label": "fuzz 654",
+    "text": "a = {}\n[[p.r]]\n[a]\n[[p]]\n__proto__ = 1979-01-01\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 655",
+    "text": "package = 0x1\nx-y = 0x1 # n\na = 0x1\nx-y = \"\"\"m\"\"\"\nx-y = [1,2] # n\n[ a ]\npackage = [[]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 656",
+    "text": "[ a ]\n__proto__ = 1\n[a.b]\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "__proto__": 1, "b": {} } } }
+  },
+  {
+    "label": "fuzz 657",
+    "text": "package = {x=1} # n\n[[p.r]]\n",
+    "expect": "either",
+    "tomli": { "ok": { "package": { "x": 1 }, "p": { "r": [{}] } } }
+  },
+  {
+    "label": "fuzz 658",
+    "text": "x-y = {x=1} # n\na = -3\n[a.b.c] # c",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 659",
+    "text": "[a.b.c] # c\n__proto__ = [\n1,\n]\n__proto__ = x\n\"q.r\" = 1\n[b]\n__proto__ = 's'\nc = -3",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 660",
+    "text": "[p.q] # c\nb = {x=1}\n[ a ]\n\"q.r\" = true # n\nx-y = true # n\n[ a ]\n[a.b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 661",
+    "text": "__proto__ = x\n[b] # c\n[[a]]\n[ a ]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 662",
+    "text": "[b]\nb = \"t\"\n[p.q]\n",
+    "expect": "either",
+    "tomli": { "ok": { "b": { "b": "t" }, "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 663",
+    "text": "x-y = 1.5\n[[a]]\n__proto__ = 's'\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "x-y": { "$unsupported": "float" }, "a": [{ "__proto__": "s" }] }
+    }
+  },
+  {
+    "label": "fuzz 664",
+    "text": "x-y = []\n[b]\n\"q.r\" = 's'\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": [], "b": { "q.r": "s" } } }
+  },
+  {
+    "label": "fuzz 665",
+    "text": "x-y = [\n1,\n] # n\n[p.q] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "x-y": [1], "p": { "q": {} } } }
+  },
+  {
+    "label": "fuzz 666",
+    "text": "[a.b] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "a": { "b": {} } } }
+  },
+  {
+    "label": "fuzz 667",
+    "text": "[[p.r]]\n[[p]]\n[a]\n[[p]]\n[a.b.c]\n[[p]]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 668",
+    "text": "[a.b.c]\n\"q.r\" = -3 # n\n__proto__ = []\n[[a]]\n[ a ]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 669",
+    "text": "[[p]] # c\n",
+    "expect": "either",
+    "tomli": { "ok": { "p": [{}] } }
+  },
+  {
+    "label": "fuzz 670",
+    "text": "c = true\nc = [] # n\nx-y = -3\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 671",
+    "text": "[ a ] # c\n[[a]]\n\"q.r\" = []\nc = x # n\nc = [[]] # n\n[[p.r]]\n[a]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 672",
+    "text": "a = 1\n[ a ]\n__proto__ = [[]] # n\n[[a]]\na = 0x1 # n\nx-y = x\na = {x=1}\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 673",
+    "text": "x-y = 1.5\npackage = 1.5 # n\n[b] # c",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "x-y": { "$unsupported": "float" },
+        "package": { "$unsupported": "float" },
+        "b": {}
+      }
+    }
+  },
+  {
+    "label": "fuzz 674",
+    "text": "__proto__ = 1979-01-01\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": { "$unsupported": "date" } } }
+  },
+  {
+    "label": "fuzz 675",
+    "text": "[b]\na = {} # n\nc = [] # n\n[a.b]\nb = true",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": { "a": {}, "c": [] }, "a": { "b": { "b": true } } }
+    }
+  },
+  {
+    "label": "fuzz 676",
+    "text": "\"q.r\" = []\n[a] # c\na = 1\nb = [\n1,\n] # n",
+    "expect": "either",
+    "tomli": { "ok": { "q.r": [], "a": { "a": 1, "b": [1] } } }
+  },
+  {
+    "label": "fuzz 677",
+    "text": "x-y = 's' # n\n\"q.r\" = \"t\"\n\"q.r\" = [1,2] # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 678",
+    "text": "[a.b.c]\n__proto__ = 1.5 # n\n[p.q]\n[[a]]\nc = {} # n\n[p.q] # c\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 679",
+    "text": "__proto__ = -3\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "__proto__": -3 } }
+  },
+  {
+    "label": "fuzz 680",
+    "text": "c = 0x1 # n\npackage = [1,2]\n[a]\r\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": 1, "package": [1, 2], "a": {} } }
+  },
+  {
+    "label": "fuzz 681",
+    "text": "c = [\n1,\n]\n[a.b.c]\nc = {x=1}\n[[a]]\n\"q.r\" = \"t\"\na = {}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 682",
+    "text": "[b] # c\nx-y = [[]] # n\n__proto__ = 0x1 # n\n[ a ]\npackage = \"t\"\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "b": { "x-y": [[]], "__proto__": 1 }, "a": { "package": "t" } }
+    }
+  },
+  {
+    "label": "fuzz 683",
+    "text": "x-y = [\n1,\n]\nb = {x=1} # n\na = x\n[a]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 684",
+    "text": "\"q.r\" = \"\"\"m\"\"\" # n\npackage = 1 # n\nc = \"t\"\nc = 's' # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 685",
+    "text": "[a] # c\n__proto__ = []\nx-y = [\n1,\n]\na = -3 # n\na = 1979-01-01 # n\n[b]",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 686",
+    "text": "b = 's' # n\n\"q.r\" = \"t\"\npackage = {x=1} # n\n__proto__ = {x=1}\n[[p.r]] # c\nb = [] # n\na = 1",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "b": "s",
+        "q.r": "t",
+        "package": { "x": 1 },
+        "__proto__": { "x": 1 },
+        "p": { "r": [{ "b": [], "a": 1 }] }
+      }
+    }
+  },
+  {
+    "label": "fuzz 687",
+    "text": "\"q.r\" = [\n1,\n]\n\"q.r\" = {x=1}\nb = [[]]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 688",
+    "text": "[a]\n[a.b]\n[a.b] # c\n__proto__ = 1979-01-01 # n\nx-y = []\nx-y = []",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 689",
+    "text": "\"q.r\" = 's'\nc = [\n1,\n] # n\nc = 1 # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 690",
+    "text": "[a.b] # c\n[[p]]\nc = \"\"\"m\"\"\"\nc = [\n1,\n]\n__proto__ = 1979-01-01\na = {} # n\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 691",
+    "text": "c = true",
+    "expect": "either",
+    "tomli": { "ok": { "c": true } }
+  },
+  {
+    "label": "fuzz 692",
+    "text": "b = {}\nc = 1\n[ a ]\n__proto__ = true",
+    "expect": "either",
+    "tomli": { "ok": { "b": {}, "c": 1, "a": { "__proto__": true } } }
+  },
+  {
+    "label": "fuzz 693",
+    "text": "a = \"\"\"m\"\"\" # n\na = 1979-01-01 # n\n[[p]]\n[ a ]\n\"q.r\" = \"t\"\nc = 1\n\"q.r\" = {}",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 694",
+    "text": "__proto__ = \"\"\"m\"\"\"\na = -3\n[[a]] # c\n[b]\r\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 695",
+    "text": "package = [1,2]\n[b]\n[a.b]\n__proto__ = [1,2] # n\r\n",
+    "expect": "either",
+    "tomli": {
+      "ok": {
+        "package": [1, 2],
+        "b": {},
+        "a": { "b": { "__proto__": [1, 2] } }
+      }
+    }
+  },
+  {
+    "label": "fuzz 696",
+    "text": "__proto__ = 1.5\nb = [[]] # n\nx-y = 1\n",
+    "expect": "either",
+    "tomli": {
+      "ok": { "__proto__": { "$unsupported": "float" }, "b": [[]], "x-y": 1 }
+    }
+  },
+  {
+    "label": "fuzz 697",
+    "text": "c = true\n",
+    "expect": "either",
+    "tomli": { "ok": { "c": true } }
+  },
+  {
+    "label": "fuzz 698",
+    "text": "x-y = \"\"\"m\"\"\"\n\"q.r\" = 1\nx-y = [\n1,\n] # n\na = [\n1,\n]\n",
+    "expect": "either",
+    "tomli": { "error": true }
+  },
+  {
+    "label": "fuzz 699",
+    "text": "\"q.r\" = true\nc = [\n1,\n]\n\"q.r\" = 1979-01-01\nb = true\nx-y = 1 # n\na = \"t\"",
+    "expect": "either",
+    "tomli": { "error": true }
+  }
+]

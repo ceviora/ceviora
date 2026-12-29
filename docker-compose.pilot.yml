@@ -1,0 +1,240 @@
+# The project name keeps the pilot apart from the dev and production-like stacks. Before it existed, Compose named the
+# project after the directory (`ceviora`), so the volumes below are named explicitly with that old prefix: the data
+# stays in the existing volumes. Stopped pilot containers left under the old project name must be removed by name before
+# the first `up` with this file (docs/docker.md, "Project 名と volume"); never with `-p ceviora ... down`.
+name: ceviora-pilot
+
+version: '3.8'
+
+services:
+  # PostgreSQL Database (Pilot)
+  postgres-pilot:
+    # The image was postgres:16-alpine (musl). pgvector/pgvector:pg16 is Debian (glibc), so the collation differs:
+    # when reusing an existing postgres-pilot-data volume, run `REINDEX DATABASE ceviora_pilot;` once after the first
+    # start (see docs/docker.md, Pilot PostgreSQL image).
+    # No extension is needed; the pgvector image is kept so that the collation of existing volumes does not change.
+    image: pgvector/pgvector:pg16
+    container_name: ceviora-postgres-pilot
+    restart: unless-stopped
+    ports:
+      # Loopback only: the app reaches PostgreSQL over the compose network
+      - '127.0.0.1:35434:5432' # Different from dev (35433) and compose (35432)
+    environment:
+      POSTGRES_USER: ceviora
+      POSTGRES_PASSWORD: ${PILOT_POSTGRES_PASSWORD:?set PILOT_POSTGRES_PASSWORD}
+      POSTGRES_DB: ceviora_pilot
+      # Read by config/postgres/init-db.sql on the first start of an empty volume (the
+      # ceviora_app role, owner of the database; no extension is created). `ceviora` stays the bootstrap superuser for administration.
+      CEVIORA_APP_DB_PASSWORD: ${PILOT_APP_DB_PASSWORD:?set PILOT_APP_DB_PASSWORD}
+      POSTGRES_MAX_CONNECTIONS: 100
+      POSTGRES_SHARED_BUFFERS: 256MB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: 1GB
+      POSTGRES_MAINTENANCE_WORK_MEM: 64MB
+      POSTGRES_CHECKPOINT_COMPLETION_TARGET: 0.9
+      POSTGRES_WAL_BUFFERS: 16MB
+      POSTGRES_DEFAULT_STATISTICS_TARGET: 100
+      POSTGRES_RANDOM_PAGE_COST: 1.1
+    volumes:
+      - postgres-pilot-data:/var/lib/postgresql/data
+      - ./config/postgres/init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ceviora -d ceviora_pilot']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ceviora-pilot
+
+  # Redis Cache (Pilot)
+  redis-pilot:
+    image: redis:7-alpine
+    container_name: ceviora-redis-pilot
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:36382:6379' # Different from the dev Redis (36379)
+    # Exec form: no shell-style word splitting, so a password with a quote or a space stays one argument
+    command:
+      - redis-server
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - noeviction
+      - --appendonly
+      - 'yes'
+      - --appendfsync
+      - everysec
+      - --tcp-backlog
+      - '511'
+      - --tcp-keepalive
+      - '300'
+      - --timeout
+      - '0'
+      - --databases
+      - '16'
+      - --requirepass
+      - '${PILOT_REDIS_PASSWORD:?PILOT_REDIS_PASSWORD is required}'
+    environment:
+      # redis-cli in the healthcheck authenticates with it
+      REDISCLI_AUTH: ${PILOT_REDIS_PASSWORD:?PILOT_REDIS_PASSWORD is required}
+    volumes:
+      - redis-pilot-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli --raw ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ceviora-pilot
+
+  # Application (Pilot)
+  app-pilot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    image: ceviora:pilot
+    container_name: ceviora-app-pilot
+    restart: unless-stopped
+    ports:
+      # Loopback only: with TRUSTED_PROXY_HOPS=1 the app must be reachable only through Traefik, otherwise a client
+      # could connect directly and choose its own address with x-forwarded-for.
+      - '127.0.0.1:33001:33000' # Different port for pilot
+    environment:
+      # The custom server treats anything other than development / test as production (fail closed);
+      # `pilot` used to start Next.js in dev mode inside the production image.
+      NODE_ENV: production
+      # One reverse proxy (Traefik) in front: the client is the last address of X-Forwarded-For (lib/client-ip.ts)
+      TRUSTED_PROXY_HOPS: '1'
+      # The management API's write limit and the invitation limit are applied by the unified limiter, which is off
+      # unless this is `true` (the code default is off; here it is on, as in docker-compose.yml)
+      UNIFIED_RATE_LIMITING: ${UNIFIED_RATE_LIMITING:-true}
+      # Login password checks (bcrypt) in flight at once in one process; a login over it gets a 503 (ADR-0027 section 3).
+      # The code default is 8; here 4 shortens the queue in front of the bcrypt worker threads (bcrypt itself runs off
+      # the event loop in PASSWORD_HASH_THREADS threads, so this bounds the wait, not an event-loop stall)
+      LOGIN_PASSWORD_CHECK_CONCURRENCY: ${LOGIN_PASSWORD_CHECK_CONCURRENCY:-4}
+      # Worker threads that run bcrypt (1 to 8; empty: CPUs minus one, from 1 to 4), and the password changes at once (1 to 16)
+      PASSWORD_HASH_THREADS: ${PASSWORD_HASH_THREADS:-}
+      PASSWORD_CHANGE_CONCURRENCY: ${PASSWORD_CHANGE_CONCURRENCY:-}
+      # the application role, not the bootstrap superuser (`ceviora`)
+      DATABASE_URL: postgresql://ceviora_app:${PILOT_APP_DB_PASSWORD:?set PILOT_APP_DB_PASSWORD}@postgres-pilot:5432/ceviora_pilot?schema=public
+      # No password in the URL (a password with / # ? % would break it): REDIS_PASSWORD below is used instead
+      REDIS_URL: redis://redis-pilot:6379/0
+      REDIS_HOST: redis-pilot
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${PILOT_REDIS_PASSWORD:?PILOT_REDIS_PASSWORD is required}
+      # Required, at least 32 characters, no placeholder (app/lib/auth/jwt-key-policy.ts): the server refuses to start
+      # with the old `pilot-jwt-secret-change-me` default.
+      JWT_SECRET: ${PILOT_JWT_SECRET:-} # at least 32 random characters while HS256 is used; empty after the RS256 migration (the app refuses to start without a key or a secret)
+      # RS256 (docs/adr/0022-jwt-rs256-signing.md): mount the RSA private key and point JWT_PRIVATE_KEY_FILE at it; while
+      # JWT_SECRET is also set, HS256 tokens issued before the switch stay valid. Empty = HS256 with JWT_SECRET.
+      JWT_PRIVATE_KEY_FILE: ${JWT_PRIVATE_KEY_FILE:-}
+      JWT_PREVIOUS_JWKS_FILE: ${JWT_PREVIOUS_JWKS_FILE:-}
+      # An https URL for the RSS crawler's User-Agent (docs/runbooks/rss-crawler.md). Empty = no URL in the User-Agent.
+      CEVIORA_CONTACT_URL: ${CEVIORA_CONTACT_URL:-}
+      METRICS_SCRAPE_TOKEN_FILE: /run/secrets/metrics-scrape-token
+      # only while rotating the scrape token: the previous token comes from a file (empty = none) and counts only until
+      # the expiry date (ISO 8601, at most 7 days ahead)
+      METRICS_SCRAPE_TOKEN_PREVIOUS_FILE: /run/secrets/metrics-scrape-token-previous
+      METRICS_SCRAPE_TOKEN_PREVIOUS_EXPIRES_AT: ${METRICS_SCRAPE_TOKEN_PREVIOUS_EXPIRES_AT:-}
+    volumes:
+      - ./app:/app/app:ro
+      - ./public:/app/public:ro
+      - ./.env.pilot:/app/.env.local:ro
+      # the same token file as Prometheus (the app reads METRICS_SCRAPE_TOKEN_FILE on first use)
+      - type: bind
+        source: ${METRICS_SCRAPE_TOKEN_HOST_FILE:-./config/metrics-scrape-secret}
+        target: /run/secrets/metrics-scrape-token
+        read_only: true
+        bind:
+          create_host_path: false
+      # the previous scrape token while rotating; /dev/null (the default) is an empty file = no previous token
+      - type: bind
+        source: ${METRICS_SCRAPE_TOKEN_PREVIOUS_HOST_FILE:-/dev/null}
+        target: /run/secrets/metrics-scrape-token-previous
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres-pilot:
+        condition: service_healthy
+      redis-pilot:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:33000/api/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - ceviora-pilot
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.ceviora-pilot.rule=Host(`pilot.ceviora.local`)'
+      - 'traefik.http.services.ceviora-pilot.loadbalancer.server.port=33000'
+
+  # Prometheus (Pilot Monitoring)
+  prometheus-pilot:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    container_name: ceviora-prometheus-pilot
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./config/prometheus-pilot.yml:/etc/prometheus/prometheus.yml:ro
+      # alert rules: a change needs `up -d prometheus-pilot` (a new mount is not picked up by /-/reload); check the count at /api/v1/rules
+      - ./config/prometheus-supply-chain-alerts.yml:/etc/prometheus/rules/supply-chain-alerts.yml:ro
+      - ./config/prometheus-news-alerts.yml:/etc/prometheus/rules/news-alerts.yml:ro
+      # the scrape token of /api/metrics; the file is not committed. Long syntax with create_host_path: false so that
+      # a missing file fails `up` (a short-syntax mount would create a directory with that name).
+      - type: bind
+        source: ${METRICS_SCRAPE_TOKEN_HOST_FILE:-./config/metrics-scrape-secret}
+        target: /etc/prometheus/metrics-scrape-token
+        read_only: true
+        bind:
+          create_host_path: false
+      - prometheus-pilot-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+      - '--web.listen-address=127.0.0.1:39091'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '--quiet',
+          '--tries=1',
+          '--spider',
+          'http://127.0.0.1:39091/-/healthy',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  ceviora-pilot:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16
+
+volumes:
+  postgres-pilot-data:
+    driver: local
+    name: ceviora_postgres-pilot-data
+  redis-pilot-data:
+    driver: local
+    name: ceviora_redis-pilot-data
+  prometheus-pilot-data:
+    driver: local
+    name: ceviora_prometheus-pilot-data

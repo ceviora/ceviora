@@ -1,0 +1,73 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "bitwarden-cli-2026-04",
+  "title": "@bitwarden/cli 2026.4.0 compromise (CVE-2026-42994, April 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-04-22T21:00:00Z",
+    "end": "2026-04-24T00:00:00Z"
+  },
+  "match": {
+    "npm": ["@bitwarden/cli@2026.4.0"]
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Uninstall @bitwarden/cli 2026.4.0, clear the npm cache, and install 2026.4.1 or later."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://community.bitwarden.com/t/bitwarden-statement-on-checkmarx-supply-chain-incident/96127",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/advisories/GHSA-g98r-qjhg-4fmr",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3020",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://registry.npmjs.org/@bitwarden/cli",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the registry gives 21:22:59 UTC on April 22, 2026 for the version; Bitwarden says 21:57 to 23:30 UTC. The earlier start is used, and the end has a margin for mirrors and caches.",
+    "What the version read is not described by Bitwarden. It advises rotating the secrets of the machine, API tokens in environment variables and SSH keys.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["GHSA-g98r-qjhg-4fmr", "MAL-2026-3020", "CVE-2026-42994"]
+}

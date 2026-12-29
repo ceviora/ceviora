@@ -1,0 +1,59 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "checkmarx-ast-action-2026-04",
+  "title": "Checkmarx/ast-github-action 2.3.35 compromise (April 2026)",
+  "kind": "action",
+  "drill": false,
+  "period": {
+    "start": "2026-04-22T14:00:00Z",
+    "end": "2026-04-22T16:00:00Z"
+  },
+  "match": {
+    "action": {
+      "repo": "Checkmarx/ast-github-action",
+      "refs": ["2.3.35"],
+      "mutableRefsAffected": false
+    }
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new runs of the workflows the card lists until the action is pinned or removed."
+    },
+    {
+      "text": "Pin Checkmarx/ast-github-action to the commit of 2.3.36 (e3f1356c077fcb2ad2062ccc8c9f1631bae59128), or remove it, in every workflow the card lists."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://checkmarx.com/blog/ongoing-security-updates/",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: Checkmarx gives 14:17:59 to 15:41:31 UTC on April 22, 2026. The times here have a margin.",
+    "match.action.maliciousShas is absent: Checkmarx does not publish the commit. A run pinned to a commit SHA is reported as safe, so check that the SHA is not the one 2.3.35 had in the period.",
+    "Other Checkmarx artifacts were compromised in March and April 2026 (the kics action and images). They are separate and not part of this definition.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ]
+}

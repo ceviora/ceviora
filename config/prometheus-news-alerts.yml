@@ -1,0 +1,30 @@
+# Alert rules of the news feeds. The pilot Prometheus reads this file through
+# `rule_files` (prometheus-pilot.yml, mounted by docker-compose.pilot.yml); check it with `promtool check rules`. The gauge is counted from the database when /api/metrics is scraped (the crawler is in the worker, which is
+# not scraped). Annotations carry a count and the runbook path only: never a feed URL or an error text.
+groups:
+  - name: ceviora-news-feeds
+    rules:
+      # A registered, active feed whose lastSuccessAt has not advanced for 24 hours (too-large, robots-*, http-status:*)
+      - alert: CevioraNewsFeedsStale
+        expr: ceviora_news_feeds_stale > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} news feed(s) have had no successful fetch for 24 hours or more'
+          runbook: 'docs/runbooks/rss-crawler.md (Detecting feeds whose fetching has stopped)'
+      # The gauge itself is missing: /api/metrics is not scraped (a failed count keeps the last value and is logged)
+      - alert: CevioraNewsFeedsMetricAbsent
+        expr: absent(ceviora_news_feeds_stale)
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: 'The news feed gauge ceviora_news_feeds_stale is missing (stale feeds cannot be detected)'
+          runbook: 'docs/runbooks/rss-crawler.md (Detecting feeds whose fetching has stopped)'
+      # The whole crawler stopped: no scheduled RSS job completed for 2 hours (the tick is every 30 minutes)
+      - alert: CevioraNewsRssStopped
+        expr: time() - ceviora_news_rss_last_completed_timestamp_seconds > 7200
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'No scheduled RSS job has completed for over 2 hours (the crawler or its worker is down)'
+          runbook: 'docs/runbooks/rss-crawler.md (Detecting feeds whose fetching has stopped)'

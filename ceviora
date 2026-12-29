@@ -1,0 +1,1568 @@
+#!/usr/bin/env bash
+# ceviora: try Ceviora in one command, or set up a production-like install in one command. Needs Git and Docker only
+# (Docker with the Compose plugin, v2.24 or newer): no Node.js, no pnpm. Plain bash, also the 3.2 that macOS ships.
+#
+#   ./ceviora demo [--port N] [--lang en|ja]    sample data at http://localhost:33000, nothing fetched or sent
+#   ./ceviora demo --stop | --reset [--yes]     stop it / delete the demo's data (the demo's volume only)
+#   ./ceviora setup [--lang en|ja]              build and start the production-like stack of docker-compose.yml
+#
+# `demo` uses docker-compose.demo.yml with its own project, volume, network and image names and no `.env`; its generated
+# secrets live in a mode 600 file outside this checkout. `setup` writes `.env` (mode 600) and never overwrites one.
+# No secret is taken from an argument or an environment variable, or printed to a log.
+#
+# Environment (not needed otherwise):
+#   CEVIORA_DEMO_HOME           where `demo` keeps its secrets, port and language (default: ${XDG_STATE_HOME:-~/.local/state}/ceviora-demo)
+#   CEVIORA_COMPOSE_EXTRA       for tests only; compatibility is not promised. One more compose file for `setup` (names, ports,
+#                               images of another stack); the checks that assume the default names and ports are then off
+# Docker Compose lets a variable of the shell win over the .env file. So `demo` drops every CEVIORA_DEMO_* and COMPOSE_* variable
+# of its environment before it runs compose (it passes only its own), and `setup` stops, naming them (never their values), when
+# the shell holds a variable that docker-compose.yml reads or a COMPOSE_* project setting.
+
+set -u
+set -o pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd) || {
+  echo "ceviora: cannot find its own directory" >&2
+  exit 1
+}
+
+DEFAULT_APP_PORT=33000
+DEMO_PROJECT=ceviora-demo
+DEMO_VOLUME=ceviora-demo_postgres_data
+# Everything the demo creates carries this label (docker-compose.demo.yml). The script acts on what has it, by it, and refuses
+# a volume or a container of the same name that has not: another project may be called `ceviora-demo`.
+DEMO_LABEL_KEY=io.github.ceviora.demo
+DEMO_LABEL=io.github.ceviora.demo=1
+MIN_COMPOSE_MINOR=24 # `ports: !override` of the demo needs Compose 2.24
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Language
+# ---------------------------------------------------------------------------------------------------------------------
+
+LANG_CODE=en
+
+# The language the environment asks for: the first of LC_ALL, LC_MESSAGES, LANG that is set decides (ja* is Japanese).
+infer_lang() {
+  local v
+  for v in "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
+    [ -n "$v" ] || continue
+    case "$v" in
+      ja | ja_* | ja.* | ja@* | JA*) echo ja ;;
+      *) echo en ;;
+    esac
+    return 0
+  done
+  echo en
+}
+
+fmt_en() {
+  case "$1" in
+    usage)
+      printf '%s' 'Usage:
+  ./ceviora demo [--port N] [--lang en|ja]   Try Ceviora with sample data (nothing is fetched or sent)
+  ./ceviora demo --stop                      Stop the demo (the data stays)
+  ./ceviora demo --reset [--yes]             Delete the demo: its containers, data, images and secrets
+  ./ceviora setup [--lang en|ja]             Build and start a production-like Ceviora, and make the first admin
+  ./ceviora --help
+
+Needs Git and Docker (with Docker Compose v2.24 or newer). No Node.js or pnpm.
+Building the images downloads the base images, the packages and the fonts of the screens (Google Fonts). After it starts, the demo fetches and sends nothing in the
+background (`setup` fetches vulnerability data only if you turn the dependency check on).
+`demo` listens on 127.0.0.1 only (default port %s). `setup` writes .env (mode 600) and never overwrites one.
+Without a terminal the language is the first of LC_ALL, LC_MESSAGES and LANG that is set (Japanese if it starts with "ja",
+else English). An existing demo keeps its language until --lang.'
+      ;;
+    unknown_option) printf '%s' 'Unknown option or command: %s (try ./ceviora --help)' ;;
+    needs_command) printf '%s' 'Say what to do: ./ceviora demo, or ./ceviora setup (try ./ceviora --help)' ;;
+    bad_lang) printf '%s' '--lang takes en or ja' ;;
+    bad_port) printf '%s' '--port takes a number from 1024 to 65535' ;;
+    option_value) printf '%s' '%s needs a value' ;;
+    option_not_for) printf '%s' '%s does not go with %s' ;;
+    no_home) printf '%s' 'HOME is not set, so there is no place for the demo secrets. Set HOME or CEVIORA_DEMO_HOME.' ;;
+    docker_missing) printf '%s' 'Docker is not installed (or not on the PATH). Install Docker (https://docs.docker.com/get-docker/), then run this again.' ;;
+    compose_missing) printf '%s' 'Docker Compose v2 is missing ("docker compose version" fails). Install the Compose plugin (https://docs.docker.com/compose/install/), then run this again.' ;;
+    compose_old) printf '%s' 'Docker Compose %s is too old: v2.%s or newer is needed. Update it (https://docs.docker.com/compose/install/), then run this again.' ;;
+    daemon_down) printf '%s' 'Cannot reach the Docker daemon. Start Docker (Docker Desktop, or "sudo systemctl start docker"), or add yourself to the "docker" group if the error is a permission one, then run this again.' ;;
+    not_checkout) printf '%s' 'This script must stay in the Ceviora checkout (docker-compose.yml is missing next to it).' ;;
+    pick_language) printf '%s' 'Language / 言語' ;;
+    pick_prompt) printf '%s' 'Enter 1 or 2 [%s]: ' ;;
+    port_busy) printf '%s' 'Port %s on this computer is already in use. Choose another one: ./ceviora demo --port 18080' ;;
+    demo_secrets_made) printf '%s' 'Created the demo secrets: %s (mode 600, outside this checkout)' ;;
+    demo_build) printf '%s' '[1/5] Building the images: this downloads the base images and packages (the first time takes several minutes; the log is %s). The running demo fetches and sends nothing.' ;;
+    demo_db) printf '%s' '[2/5] Starting the database' ;;
+    demo_migrate) printf '%s' '[3/5] Creating the tables' ;;
+    demo_seed) printf '%s' '[4/5] Loading the sample data' ;;
+    demo_app) printf '%s' '[5/5] Starting Ceviora and waiting until it answers' ;;
+    done_in) printf '%s' '      done (%s s)' ;;
+    step_failed) printf '%s' 'Failed at: %s' ;;
+    step_log) printf '%s' 'The last lines of the log (%s):' ;;
+    demo_retry) printf '%s' 'Nothing was lost: run ./ceviora demo again to continue. Delete everything of the demo with ./ceviora demo --reset.' ;;
+    demo_ready) printf '%s' '
+Ceviora demo is ready.
+
+  Open      %s
+  Email     %s
+  Password  %s
+
+This is sample data about invented projects, packages and vendors. Nothing is fetched from the internet and nothing is
+sent in the background: the jobs are off. Only a test message that you send from the settings goes out. The password was made for this demo only.
+
+  Stop      ./ceviora demo --stop        (the data stays; run ./ceviora demo to start again)
+  Delete    ./ceviora demo --reset
+  Real use  ./ceviora setup' ;;
+    demo_secrets_failed) printf '%s' 'Could not write the demo secrets to %s. Make that place writable, or choose another with CEVIORA_DEMO_HOME, then run this again.' ;;
+    demo_orphan) printf '%s' 'A demo database volume (%s) exists, but its secrets file (%s) is missing, so a new password would not open it. Run ./ceviora demo --reset to delete the demo volume, then ./ceviora demo again.' ;;
+    reset_ask_orphan) printf '%s' 'The demo secrets file is missing, so this removes the demo by name: its containers, the network ceviora-demo-network, the volume %s and the images built for it. Nothing else is touched. Type yes to continue: ' ;;
+    browser_note) printf '%s' 'Open it in Chrome, Edge or Firefox: the login cookie is Secure, and Safari may not keep a login on http://localhost.' ;;
+    setup_port_busy) printf '%s' 'These ports on this computer are already in use: %s. The production stack publishes the app on 33000, PostgreSQL on 35432 and Redis on 46379, on 127.0.0.1 only. If the demo is running, stop it with ./ceviora demo --stop; otherwise free the ports. Then run ./ceviora setup again.' ;;
+    next_browser) printf '%s' '
+  - Open it in Chrome, Edge or Firefox: the login cookie is Secure, and Safari may not keep a login on http://localhost.' ;;
+    demo_lang_need_yes) printf '%s' 'Not a terminal: add --yes to change the language of the demo. It replaces the sample data, and what you changed inside the demo team is lost. If you have added a team or a user, the language cannot be changed: use ./ceviora demo --reset.' ;;
+    ask_demo_lang) printf '%s' 'The demo was made in a different language (%s). Changing it replaces the sample data: what you changed inside the demo team (an acknowledged finding, for example) is lost. If you have added a team or a user, the language cannot be changed: use ./ceviora demo --reset. Continue? [y/N]: ' ;;
+    demo_seed_refused) printf '%s' 'The sample data was not loaded: the demo database holds data that is not the sample data (a team or a user you made, for example). Running this again will not change that. Run ./ceviora demo --reset to delete the demo, then ./ceviora demo again.' ;;
+    rand_failed) printf '%s' 'Could not get random bytes from the system (/dev/urandom), so no secret was made and nothing was written.' ;;
+    env_override) printf '%s' 'These variables are set in your shell, and the shell wins over .env in Docker Compose: %s. Unset them (for example: unset NAME), then run this again. Their values are not shown.' ;;
+    env_exists_stack) printf '%s' '.env already exists and this computer has the volumes of a Ceviora production stack, so setup stops: it never overwrites an .env, and moving it away would make the volumes unreadable (their passwords are in it). Keep it. To start a Ceviora that was already set up, run only this:' ;;
+    env_exists_stack_continue) printf '%s' 'To continue a setup that stopped partway, or to update (make a backup and run "git pull" first), run these instead (docs/docker.md, "Production Deployment"):' ;;
+    next_more) printf '%s' '
+  - Breach monitoring of the SaaS vendors is off. To turn it on, see "Turn on the vendor notices" in docs/docker.md.
+  - Create a team and a project (there is nothing to check yet).
+  - If other people will use this server, read docs/operator-privacy.md: what it stores, for how long, and what it sends.
+  - The jobs that delete old records are off, except the daily cleanup of news (90 days) and suspected vendor breaches (365 days).' ;;
+    reset_incomplete) printf '%s' 'The demo volume (%s) could not be deleted, so the reset is not done and its secrets file is kept (it opens that volume). Stop what uses it, then run ./ceviora demo --reset again.' ;;
+    bad_yes_no) printf '%s' 'Please answer y or n (or press Enter for the default).' ;;
+    demo_volume_foreign) printf '%s' 'A volume named %s exists, but it is not the demo'"'"'s (it does not carry the label io.github.ceviora.demo=1). It may belong to another project that is called ceviora-demo, so nothing was started, stopped or deleted. Look at it with "docker volume inspect %s"; rename or remove it yourself if it is not needed.' ;;
+    demo_containers_foreign) printf '%s' 'Some containers of the compose project %s are not the demo'"'"'s (they do not carry the label io.github.ceviora.demo=1). They may belong to another project that is called ceviora-demo, so nothing was started, stopped or deleted. See them with "docker ps -a --filter label=com.docker.compose.project=%s".' ;;
+    demo_network_foreign) printf '%s' 'A network named %s exists, but it is not the demo'"'"'s (it does not carry the label io.github.ceviora.demo=1), so nothing was started, stopped or deleted.' ;;
+    reset_files_done) printf '%s' 'Nothing of the demo was left in Docker. Its files (secrets, port, language) are deleted.' ;;
+    demo_seed_refused_kept) printf '%s' 'The sample data was not loaded: the demo database holds something that is not the sample data (a team or a user you made, for example). The demo is still there in its original language (%s): ./ceviora demo continues with it. To change the language, run ./ceviora demo --reset first.' ;;
+    env_exists_stack_admin) printf '%s' 'If the first administrator is not made yet, also run:' ;;
+    docker_failed) printf '%s' 'Docker did not answer (%s failed), so nothing was started, stopped or deleted. Check that Docker is running and that you may use it, then run this again.' ;;
+    demo_stopped) printf '%s' 'The demo is stopped. Its data is kept: ./ceviora demo starts it again.' ;;
+    demo_nothing) printf '%s' 'There is no demo on this computer yet (nothing to do).' ;;
+    reset_ask) printf '%s' 'This deletes the whole demo: its containers, its database volume (%s), the images built for it and its secrets file. Nothing else is touched. Type yes to continue: ' ;;
+    reset_need_yes) printf '%s' 'Not a terminal: add --yes to confirm the reset.' ;;
+    reset_cancel) printf '%s' 'Cancelled. Nothing was deleted.' ;;
+    reset_done) printf '%s' 'The demo is deleted: its containers, data, images and secrets. ./ceviora demo makes a new one.
+Docker keeps the downloaded base images and its build cache, which other projects may use.' ;;
+    reset_image_kept) printf '%s' 'This image could not be deleted (something else may use it): %s' ;;
+    ask_demo_reset) printf '%s' 'The demo is still on this computer. Delete it now (its containers, data and images)? [y/N]: ' ;;
+    env_exists) printf '%s' '.env already exists in this directory, so setup stops: it never overwrites one.
+If it is from an earlier attempt and you want to start over, move it away (mv .env .env.old) and run ./ceviora setup again.
+To continue by hand with the .env you have, follow "Production Deployment" in docs/docker.md.' ;;
+    stack_exists) printf '%s' 'This computer already has containers or volumes of a Ceviora production stack (%s). Setup would take them over with a new .env and could replace the running ones, so it stops here.
+To change that installation, edit its own .env and use the commands of docs/docker.md.' ;;
+    need_terminal) printf '%s' 'setup asks questions and reads the password without showing it, so it needs a terminal.' ;;
+    setup_intro) printf '%s' 'Ceviora setup: a production-like stack (database, Redis, the app and the worker) with Docker.
+It asks a few questions, writes .env, builds the images, starts everything and makes the first administrator.
+The language you chose is the language of the screens for a browser that has not chosen one. The language of the
+notification emails does not change with it this time.' ;;
+    ask_url) printf '%s' 'The URL people open Ceviora at, for example https://ceviora.example.com behind a reverse proxy, or http://localhost:%s to run it on this computer only [http://localhost:%s]: ' ;;
+    bad_url) printf '%s' 'Give an origin only: http:// or https://, a host name and, if needed, a port (no path).' ;;
+    http_only_local) printf '%s' 'Plain http works for localhost only (the login cookie is Secure outside development). Use http://localhost:%s, or an https URL served by your reverse proxy.' ;;
+    http_port) printf '%s' 'This install publishes the app on port %s of this computer, so the URL is http://localhost:%s (setup supports this port only; to use another one, follow docs/docker.md by hand).' ;;
+    url_hops_zero) printf '%s' 'Direct access on localhost: TRUSTED_PROXY_HOPS=0.' ;;
+    url_hops_one) printf '%s' 'https behind one reverse proxy: TRUSTED_PROXY_HOPS=1. The proxy must append to X-Forwarded-For and pass the original Host (docs/docker.md).' ;;
+    ask_email) printf '%s' 'Email of the first administrator (stored in this server'"'"'s database): ' ;;
+    ask_name) printf '%s' 'Name of the first administrator (stored in this server'"'"'s database): ' ;;
+    bad_email) printf '%s' 'That is not an email address.' ;;
+    bad_name) printf '%s' 'The name is empty, longer than 100 characters, starts with a hyphen, or has a control character.' ;;
+    ask_password) printf '%s' 'Password (12 or more characters with an upper-case letter, a lower-case letter, a digit and a symbol like !@#$%%^&*(),.?:{}|<>; not shown): ' ;;
+    ask_password2) printf '%s' 'Password again: ' ;;
+    password_mismatch) printf '%s' 'The two passwords differ.' ;;
+    password_weak) printf '%s' 'The password needs 12 or more characters with an upper-case letter, a lower-case letter, a digit and a symbol (!@#$%%^&*(),.?:{}|<>).' ;;
+    too_many) printf '%s' 'Too many wrong answers; nothing was written.' ;;
+    checks_explain) printf '%s' 'Dependency check
+  What it is   It checks the packages your projects use for compromised (malicious) versions and known vulnerabilities.
+  What it gets Public vulnerability data for npm, read-only, from OSV (osv.dev), downloaded from
+               osv-vulnerabilities.storage.googleapis.com.
+  What it does not send  Your code, your list of packages and your secrets: the matching runs inside your own server.
+  How long     The first download takes about 3 hours or more. Everything else works while it runs.
+  Also turned on  Project tokens for CI, matching new advisories against checked projects, and notices of findings.
+  Email         If you set up email below, the notices of findings (they name the project and the package) go through that SMTP server.' ;;
+    ask_checks) printf '%s' 'Turn the dependency check on now? [Y/n]: ' ;;
+    ask_mail) printf '%s' 'Set up email sending now? Invitations and notices by email need an SMTP server. Without it, notices reach the screens only. [y/N]: ' ;;
+    mail_starttls) printf '%s' 'Port 465 uses TLS from the start. Any other port must offer STARTTLS: a server that does not is never sent to.' ;;
+    ask_smtp_host) printf '%s' 'SMTP host (for example smtp.example.com): ' ;;
+    ask_smtp_port) printf '%s' 'SMTP port [587]: ' ;;
+    ask_smtp_user) printf '%s' 'SMTP user (empty if the server needs none): ' ;;
+    ask_smtp_pass) printf '%s' 'SMTP password (not shown): ' ;;
+    ask_smtp_from) printf '%s' 'Sender address (for example Ceviora <noreply@example.com>): ' ;;
+    bad_host) printf '%s' 'A host name has letters, digits, dots and hyphens only.' ;;
+    bad_smtp_port) printf '%s' 'The port is a number from 1 to 65535.' ;;
+    bad_value) printf '%s' 'That value is empty, or has a line break, a control character, a single quote, or a backslash at its end, which cannot be written to .env safely. Leave those out.' ;;
+    bad_from) printf '%s' 'Give a sender address such as noreply@example.com or Ceviora <noreply@example.com>.' ;;
+    wrote_env) printf '%s' 'Wrote .env (mode 600). Keep it: the database passwords are set on the first start and cannot be recovered from anywhere else.' ;;
+    setup_build) printf '%s' '[1/6] Building the images with --pull --no-cache (several minutes)' ;;
+    setup_db) printf '%s' '[2/6] Starting PostgreSQL and Redis' ;;
+    setup_migrate) printf '%s' '[3/6] Creating the tables (migrate)' ;;
+    setup_up) printf '%s' '[4/6] Starting the app and the worker, and waiting until they are healthy' ;;
+    setup_admin) printf '%s' '[5/6] Making the first administrator' ;;
+    setup_done_line) printf '%s' '[6/6] Done' ;;
+    setup_failed) printf '%s' 'Setup stopped at: %s' ;;
+    setup_state_done) printf '%s' 'Already done: %s' ;;
+    setup_state_next) printf '%s' 'To continue by hand (nothing of .env is lost; see "Production Deployment" in docs/docker.md), run:' ;;
+    setup_nothing_done) printf '%s' 'nothing yet' ;;
+    done_env) printf '%s' '.env written' ;;
+    done_build) printf '%s' 'images built' ;;
+    done_db) printf '%s' 'PostgreSQL and Redis started' ;;
+    done_migrate) printf '%s' 'tables created' ;;
+    done_up) printf '%s' 'app and worker started' ;;
+    setup_ready) printf '%s' '
+Ceviora is running.
+
+  Open   %s
+  Admin  %s  (the password you entered)
+
+Next steps:%s
+The logs: "docker compose -f docker-compose.yml logs -f app worker". Stop (the data stays): "docker compose -f docker-compose.yml down". Start again: "docker compose -f docker-compose.yml up -d".' ;;
+    next_mail_later) printf '%s' '
+  - Email is not set up. Until you set it, notices reach the screens only (the inbox and the overview), not any mailbox,
+    and invitations cannot be sent. To set it, put SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and EMAIL_FROM in .env
+    (port 465 uses TLS from the start; any other port must offer STARTTLS), then run:
+    docker compose -f docker-compose.yml up -d' ;;
+    next_mail_on) printf '%s' '
+  - Email is set (SMTP_*, EMAIL_FROM in .env). No test mail was sent; send an invitation to check it (invitations need an https URL).' ;;
+    next_checks_on) printf '%s' '
+  - The dependency check is on. The first import of the OSV npm advisories takes about 3 hours or more (about 10 runs, 15 minutes apart). Until it finishes, a check answers "stale" and exits 2, so that an empty result is not mistaken for a clean one. Watch it under Admin > OSV sync status. Then create a project, issue a token on its Tokens tab and run the CLI (docs/docker.md, "Turn on the dependency check").' ;;
+    next_checks_off) printf '%s' '
+  - The dependency check is off: no advisory is downloaded and no token can be issued. To turn it on, see "Turn on the dependency check" in docs/docker.md.' ;;
+    next_proxy) printf '%s' '
+  - Point your reverse proxy at http://127.0.0.1:33000 and keep Host unchanged (docs/docker.md).' ;;
+    next_locale) printf '%s' '
+  - Screens use the language you chose until a person picks another. Notification emails keep their current language.' ;;
+  esac
+}
+
+fmt_ja() {
+  case "$1" in
+    usage)
+      printf '%s' '使い方:
+  ./ceviora demo [--port N] [--lang en|ja]   サンプルデータで Ceviora を試す（外部からの取得も送信もしない）
+  ./ceviora demo --stop                      デモを止める（データは残る）
+  ./ceviora demo --reset [--yes]             デモをまるごと消す（コンテナ・データ・イメージ・シークレット）
+  ./ceviora setup [--lang en|ja]             本番に近い Ceviora を作って起動し、最初の管理者を作る
+  ./ceviora --help
+
+Git と Docker（Docker Compose v2.24 以上）だけが必要です。Node.js と pnpm は不要です。
+イメージの作成では、ベースイメージ・パッケージ・画面のフォント（Google Fonts）をダウンロードします。起動後、デモはバックグラウンドで取得も送信もしません
+（`setup` は依存の照合を有効にしたときだけ脆弱性データを取得します）。
+`demo` は 127.0.0.1 だけで待ち受けます（既定のポートは %s）。`setup` は .env（mode 600）を作り、既存の .env は上書きしません。
+端末でないときの言語は、LC_ALL・LC_MESSAGES・LANG のうち最初に設定されているもので決めます（ja で始まれば日本語、それ以外は英語）。
+作成済みのデモは --lang を付けるまで元の言語のままです。'
+      ;;
+    unknown_option) printf '%s' '不明なオプションまたはコマンドです: %s（./ceviora --help を見てください）' ;;
+    needs_command) printf '%s' '何をするか指定してください: ./ceviora demo か ./ceviora setup（./ceviora --help を見てください）' ;;
+    bad_lang) printf '%s' '--lang には en か ja を指定してください' ;;
+    bad_port) printf '%s' '--port には 1024 から 65535 の数を指定してください' ;;
+    option_value) printf '%s' '%s には値が必要です' ;;
+    option_not_for) printf '%s' '%s は %s と一緒には使えません' ;;
+    no_home) printf '%s' 'HOME が未設定なので、デモのシークレットを置く場所がありません。HOME か CEVIORA_DEMO_HOME を設定してください。' ;;
+    docker_missing) printf '%s' 'Docker が見つかりません（入っていないか、PATH にありません）。Docker を入れて（https://docs.docker.com/get-docker/）、もう一度実行してください。' ;;
+    compose_missing) printf '%s' 'Docker Compose v2 がありません（"docker compose version" が失敗します）。Compose プラグインを入れて（https://docs.docker.com/compose/install/）、もう一度実行してください。' ;;
+    compose_old) printf '%s' 'Docker Compose %s は古すぎます。v2.%s 以上が必要です。更新して（https://docs.docker.com/compose/install/）、もう一度実行してください。' ;;
+    daemon_down) printf '%s' 'Docker のデーモンに接続できません。Docker を起動して（Docker Desktop、または "sudo systemctl start docker"）、権限のエラーなら自分を "docker" グループに追加してからもう一度実行してください。' ;;
+    not_checkout) printf '%s' 'このスクリプトは Ceviora のチェックアウトの中に置いたまま実行してください（隣に docker-compose.yml がありません）。' ;;
+    pick_language) printf '%s' 'Language / 言語' ;;
+    pick_prompt) printf '%s' '1 か 2 を入力 [%s]: ' ;;
+    port_busy) printf '%s' 'このコンピューターのポート %s は既に使われています。別のポートを指定してください: ./ceviora demo --port 18080' ;;
+    demo_secrets_made) printf '%s' 'デモ用のシークレットを作成しました: %s（mode 600、このチェックアウトの外）' ;;
+    demo_build) printf '%s' '[1/5] イメージを作っています。ベースイメージとパッケージをダウンロードします（初回は数分かかります。ログは %s）。起動後のデモは取得も送信もしません。' ;;
+    demo_db) printf '%s' '[2/5] データベースを起動しています' ;;
+    demo_migrate) printf '%s' '[3/5] テーブルを作っています' ;;
+    demo_seed) printf '%s' '[4/5] サンプルデータを入れています' ;;
+    demo_app) printf '%s' '[5/5] Ceviora を起動し、応答するまで待っています' ;;
+    done_in) printf '%s' '      完了（%s 秒）' ;;
+    step_failed) printf '%s' '失敗した手順: %s' ;;
+    step_log) printf '%s' 'ログの最後の行です（%s）:' ;;
+    demo_retry) printf '%s' '失われたものはありません。もう一度 ./ceviora demo を実行すると続きから再開します。デモをすべて消すには ./ceviora demo --reset です。' ;;
+    demo_ready) printf '%s' '
+Ceviora のデモの準備ができました。
+
+  開く        %s
+  メール      %s
+  パスワード  %s
+
+これは架空のプロジェクト・パッケージ・ベンダーのサンプルデータです。バックグラウンドでは何も取得せず、何も送信しません
+（ジョブは無効です。外へ出るのは、設定画面から自分で行うテスト送信だけです）。このパスワードはこのデモのためだけに作りました。
+
+  止める      ./ceviora demo --stop        （データは残ります。./ceviora demo でまた起動できます）
+  消す        ./ceviora demo --reset
+  本番で使う  ./ceviora setup' ;;
+    demo_secrets_failed) printf '%s' 'デモのシークレットを %s に書けませんでした。書き込めるようにするか、CEVIORA_DEMO_HOME で別の場所を指定して、もう一度実行してください。' ;;
+    demo_orphan) printf '%s' 'デモのデータベースのボリューム（%s）は残っていますが、シークレットのファイル（%s）がありません。新しいパスワードではそのボリュームを開けません。./ceviora demo --reset でデモのボリュームを消してから、もう一度 ./ceviora demo を実行してください。' ;;
+    reset_ask_orphan) printf '%s' 'シークレットのファイルが無いので、デモを名前を指定して消します: デモのコンテナ、ネットワーク ceviora-demo-network、ボリューム %s、デモ用に作ったイメージ。ほかには触れません。続けるには yes と入力: ' ;;
+    browser_note) printf '%s' 'Chrome・Edge・Firefox で開いてください。ログインの cookie が Secure なので、Safari は http://localhost でログインを保てないことがあります。' ;;
+    setup_port_busy) printf '%s' 'このコンピューターの次のポートは既に使われています: %s。本番構成は、アプリを 33000、PostgreSQL を 35432、Redis を 46379 に、127.0.0.1 だけで公開します。デモが動いているなら ./ceviora demo --stop で止め、そうでなければポートを空けて、もう一度 ./ceviora setup を実行してください。' ;;
+    next_browser) printf '%s' '
+  - Chrome・Edge・Firefox で開いてください。ログインの cookie が Secure なので、Safari は http://localhost でログインを保てないことがあります。' ;;
+    demo_lang_need_yes) printf '%s' '端末ではないので、デモの言語を変えるには --yes を付けてください。サンプルデータが入れ替わり、デモのチームの中で変えたことは消えます。チームや利用者を足していると言語は変えられません（./ceviora demo --reset を使います）。' ;;
+    ask_demo_lang) printf '%s' 'このデモは別の言語（%s）で作られています。言語を変えるとサンプルデータが入れ替わり、デモのチームの中で変えたこと（確認済みにした検知など）は消えます。チームや利用者を足していると、言語は変えられません（./ceviora demo --reset を使います）。続けますか。[y/N]: ' ;;
+    demo_seed_refused) printf '%s' 'サンプルデータは入りませんでした。デモのデータベースに、サンプルデータではないもの（たとえば自分で作ったチームや利用者）があります。もう一度実行しても変わりません。./ceviora demo --reset でデモを削除してから、もう一度 ./ceviora demo を実行してください。' ;;
+    rand_failed) printf '%s' 'システムから乱数を取得できなかったので、シークレットは作らず、何も書き込んでいません。' ;;
+    env_override) printf '%s' '次の変数がシェルに設定されています。Docker Compose ではシェルの変数が .env より優先されます: %s。unset（例: unset 名前）してからもう一度実行してください。値は表示しません。' ;;
+    env_exists_stack) printf '%s' '.env が既にあり、このコンピューターには Ceviora の本番構成のボリュームもあるので、setup は止まります。.env は上書きしませんし、退避するとボリュームのパスワードが分からなくなります。.env はそのまま残してください。セットアップ済みの Ceviora を起動するだけなら、次を実行します:' ;;
+    env_exists_stack_continue) printf '%s' '途中で止まったセットアップの続きや、更新のとき（先にバックアップと git pull）は、代わりに次を実行します（docs/docker.ja.md の「本番の deploy」）:' ;;
+    next_more) printf '%s' '
+  - ベンダーの侵害の監視は無効です。有効にするには docs/docker.ja.md の「ベンダーの通知を有効にする」を見てください。
+  - チームとプロジェクトを作ってください（今は照合の対象がありません）。
+  - ほかの人も使うなら docs/operator-privacy.ja.md を読んでください（保存するもの、保持期間、送信するもの）。
+  - 古い記録を消す処理は、ニュース（90 日）と「疑い」の事案（365 日）の日次の削除を除いて無効です。' ;;
+    reset_incomplete) printf '%s' 'デモのボリューム（%s）を削除できなかったので、リセットは終わっていません。そのボリュームを開くシークレットのファイルは残してあります。使っているものを止めてから、もう一度 ./ceviora demo --reset を実行してください。' ;;
+    bad_yes_no) printf '%s' 'y か n で答えてください（Enter だけなら既定値になります）。' ;;
+    demo_volume_foreign) printf '%s' '%s という名前のボリュームがありますが、デモのものではありません（io.github.ceviora.demo=1 のラベルがありません）。ceviora-demo という名前の別のプロジェクトのものかもしれないので、何も起動・停止・削除していません。"docker volume inspect %s" で中身を確かめ、不要なら名前を変えるか削除してください。' ;;
+    demo_containers_foreign) printf '%s' 'Compose のプロジェクト %s のコンテナに、デモのものではないもの（io.github.ceviora.demo=1 のラベルがありません）があります。ceviora-demo という名前の別のプロジェクトのものかもしれないので、何も起動・停止・削除していません。"docker ps -a --filter label=com.docker.compose.project=%s" で確かめてください。' ;;
+    demo_network_foreign) printf '%s' '%s という名前のネットワークがありますが、デモのものではありません（io.github.ceviora.demo=1 のラベルがありません）。何も起動・停止・削除していません。' ;;
+    reset_files_done) printf '%s' 'Docker にデモの残りはありませんでした。デモのファイル（シークレット・ポート・言語）を削除しました。' ;;
+    demo_seed_refused_kept) printf '%s' 'サンプルデータは入りませんでした。デモのデータベースに、サンプルデータではないもの（たとえば自分で作ったチームや利用者）があります。デモは元の言語（%s）のまま残っています。./ceviora demo で続けられます。言語を変えるには、先に ./ceviora demo --reset を実行してください。' ;;
+    env_exists_stack_admin) printf '%s' '最初の管理者をまだ作っていないときは、続けて次も実行します:' ;;
+    docker_failed) printf '%s' 'Docker から応答がありませんでした（%s が失敗しました）。何も起動・停止・削除していません。Docker が動いていることと使う権限があることを確かめて、もう一度実行してください。' ;;
+    demo_stopped) printf '%s' 'デモを止めました。データは残してあります。./ceviora demo でまた起動できます。' ;;
+    demo_nothing) printf '%s' 'このコンピューターにはまだデモがありません（何もしません）。' ;;
+    reset_ask) printf '%s' 'デモをまるごと削除します: コンテナ、データベースのボリューム（%s）、デモ用に作ったイメージ、シークレットのファイル。ほかには触れません。続けるには yes と入力: ' ;;
+    reset_need_yes) printf '%s' '端末ではないので、リセットを確認するには --yes を付けてください。' ;;
+    reset_cancel) printf '%s' '取り消しました。何も削除していません。' ;;
+    reset_done) printf '%s' 'デモを削除しました（コンテナ、データ、イメージ、シークレット）。./ceviora demo で新しく作れます。
+ダウンロードしたベースイメージと Docker のビルドキャッシュは、ほかのプロジェクトも使うことがあるので残しています。' ;;
+    reset_image_kept) printf '%s' '次のイメージは削除できませんでした（ほかで使われている可能性があります）: %s' ;;
+    ask_demo_reset) printf '%s' 'このコンピューターにデモが残っています。今、削除しますか（コンテナ、データ、イメージ）。[y/N]: ' ;;
+    env_exists) printf '%s' 'このディレクトリには既に .env があるため、setup は止まります（上書きはしません）。
+以前の試行の残りでやり直したいときは、.env を退避して（mv .env .env.old）、もう一度 ./ceviora setup を実行してください。
+今の .env のまま手動で続けるには、docs/docker.ja.md の「本番の deploy」に従ってください。' ;;
+    stack_exists) printf '%s' 'このコンピューターには、Ceviora の本番構成のコンテナまたはボリュームが既にあります（%s）。setup は新しい .env でそれらを引き継ぎ、動いているものを置き換えかねないので、ここで止まります。
+その環境を変えるには、その環境の .env を編集し、docs/docker.ja.md のコマンドを使ってください。' ;;
+    need_terminal) printf '%s' 'setup は質問への回答とパスワードの入力（表示されません）を受け取るため、端末が必要です。' ;;
+    setup_intro) printf '%s' 'Ceviora setup: Docker で本番に近い構成（データベース・Redis・アプリ・ワーカー）を作ります。
+いくつか質問をしてから、.env の作成、イメージの作成、全体の起動、最初の管理者の作成を行います。
+ここで選んだ言語は、言語をまだ選んでいないブラウザで画面の言語になります。通知メールの言語は、今のところこの選択では変わりません。' ;;
+    ask_url) printf '%s' 'Ceviora を開く URL。リバースプロキシの後ろなら https://ceviora.example.com のように、このコンピューターだけで動かすなら http://localhost:%s [http://localhost:%s]: ' ;;
+    bad_url) printf '%s' 'オリジンだけを指定してください: http:// か https:// とホスト名、必要ならポート（パスは付けません）。' ;;
+    http_only_local) printf '%s' '暗号化しない http は localhost だけで使えます（開発以外ではログインの cookie が Secure になるため）。http://localhost:%s か、リバースプロキシで公開する https の URL にしてください。' ;;
+    http_port) printf '%s' 'この構成はアプリをこのコンピューターのポート %s に公開するので、URL は http://localhost:%s にしてください（setup が対応するのはこのポートだけです。別のポートにするには docs/docker.ja.md の手順を手動で進めてください）。' ;;
+    url_hops_zero) printf '%s' 'localhost への直接のアクセス: TRUSTED_PROXY_HOPS=0。' ;;
+    url_hops_one) printf '%s' '1 段のリバースプロキシの後ろの https: TRUSTED_PROXY_HOPS=1。プロキシは X-Forwarded-For に追記し、元の Host をそのまま渡してください（docs/docker.ja.md）。' ;;
+    ask_email) printf '%s' '最初の管理者のメールアドレス（このサーバーのデータベースに保存されます）: ' ;;
+    ask_name) printf '%s' '最初の管理者の名前（このサーバーのデータベースに保存されます）: ' ;;
+    bad_email) printf '%s' 'メールアドレスの形式が正しくありません。' ;;
+    bad_name) printf '%s' '名前が空、100 文字超、ハイフンで始まる、または制御文字を含んでいます。' ;;
+    ask_password) printf '%s' 'パスワード（12 文字以上で、大文字・小文字・数字・記号 !@#$%%^&*(),.?:{}|<> を含む。表示されません）: ' ;;
+    ask_password2) printf '%s' 'パスワードをもう一度: ' ;;
+    password_mismatch) printf '%s' '2 回のパスワードが一致しません。' ;;
+    password_weak) printf '%s' 'パスワードは 12 文字以上で、大文字・小文字・数字・記号（!@#$%%^&*(),.?:{}|<>）を含めてください。' ;;
+    too_many) printf '%s' '入力の誤りが続いたため、何も書き込まずに終了します。' ;;
+    checks_explain) printf '%s' '依存の照合
+  機能の内容    プロジェクトが使うパッケージに、侵害された（悪意のある）バージョンや既知の脆弱性が無いかを調べます。
+  取得するもの  npm の公開済みの脆弱性データを OSV（osv.dev）から読み取り専用で取得します。
+                実際の取得先は osv-vulnerabilities.storage.googleapis.com です。
+  送らないもの  コード、パッケージの一覧、シークレット。照合は自分のサーバーの中で行います。
+  かかる時間    最初のダウンロードには 3 時間以上かかる見込みです。その間もほかの機能は使えます。
+  あわせて有効  CI 用のプロジェクトトークンの発行、新しいアドバイザリの再照合、検知の通知。
+  メール        このあとメールを設定すると、検知の通知（プロジェクト名とパッケージ名を含む）はその SMTP サーバーを通ります。' ;;
+    ask_checks) printf '%s' '依存の照合を今すぐ有効にしますか。[Y/n]: ' ;;
+    ask_mail) printf '%s' 'メール送信を今設定しますか。招待や通知のメールには SMTP サーバーが必要です。設定しないと、通知は画面にだけ届きます。[y/N]: ' ;;
+    mail_starttls) printf '%s' 'ポート 465 は最初から TLS です。それ以外のポートは STARTTLS が必須で、対応していないサーバーには送りません。' ;;
+    ask_smtp_host) printf '%s' 'SMTP ホスト（例: smtp.example.com）: ' ;;
+    ask_smtp_port) printf '%s' 'SMTP ポート [587]: ' ;;
+    ask_smtp_user) printf '%s' 'SMTP ユーザー（認証が不要なら空）: ' ;;
+    ask_smtp_pass) printf '%s' 'SMTP パスワード（表示されません）: ' ;;
+    ask_smtp_from) printf '%s' '差出人（例: Ceviora <noreply@example.com>）: ' ;;
+    bad_host) printf '%s' 'ホスト名には英数字・ドット・ハイフンだけを使えます。' ;;
+    bad_smtp_port) printf '%s' 'ポートは 1 から 65535 の数です。' ;;
+    bad_value) printf '%s' '空の値と、改行・制御文字・単一引用符または末尾のバックスラッシュを含む値は、.env に安全に書けません。それらを除いてください。' ;;
+    bad_from) printf '%s' '差出人は noreply@example.com または Ceviora <noreply@example.com> の形で指定してください。' ;;
+    wrote_env) printf '%s' '.env を作成しました（mode 600）。大切に保管してください。データベースのパスワードは最初の起動で決まり、ほかからは復元できません。' ;;
+    setup_build) printf '%s' '[1/6] --pull --no-cache でイメージを作っています（数分かかります）' ;;
+    setup_db) printf '%s' '[2/6] PostgreSQL と Redis を起動しています' ;;
+    setup_migrate) printf '%s' '[3/6] テーブルを作っています（migrate）' ;;
+    setup_up) printf '%s' '[4/6] アプリとワーカーを起動し、正常に応答する（healthy）まで待っています' ;;
+    setup_admin) printf '%s' '[5/6] 最初の管理者を作っています' ;;
+    setup_done_line) printf '%s' '[6/6] 完了' ;;
+    setup_failed) printf '%s' 'setup が止まった手順: %s' ;;
+    setup_state_done) printf '%s' '済んでいること: %s' ;;
+    setup_state_next) printf '%s' '手動で続けるには（.env は失われていません。docs/docker.ja.md の「本番の deploy」も見てください）、次を実行します:' ;;
+    setup_nothing_done) printf '%s' 'まだ何もありません' ;;
+    done_env) printf '%s' '.env の作成' ;;
+    done_build) printf '%s' 'イメージの作成' ;;
+    done_db) printf '%s' 'PostgreSQL と Redis の起動' ;;
+    done_migrate) printf '%s' 'テーブルの作成' ;;
+    done_up) printf '%s' 'アプリとワーカーの起動' ;;
+    setup_ready) printf '%s' '
+Ceviora が動いています。
+
+  開く    %s
+  管理者  %s （入力したパスワード）
+
+次にやること:%s
+ログは "docker compose -f docker-compose.yml logs -f app worker"、止めるには "docker compose -f docker-compose.yml down"（データは残ります）、もう一度起動するには "docker compose -f docker-compose.yml up -d" です。' ;;
+    next_mail_later) printf '%s' '
+  - メールは未設定です。設定するまで、通知は画面（受信箱と概要）にだけ届き、メールボックスには届きません。招待メールも送れません。
+    設定するには、.env に SMTP_HOST・SMTP_PORT・SMTP_USER・SMTP_PASS・EMAIL_FROM を書き
+    （ポート 465 は最初から TLS です。それ以外のポートは STARTTLS が必須です）、次を実行します:
+    docker compose -f docker-compose.yml up -d' ;;
+    next_mail_on) printf '%s' '
+  - メールを設定しました（.env の SMTP_*・EMAIL_FROM）。テストメールは送っていません。招待を 1 通送って確かめてください（招待には https の URL が必要です）。' ;;
+    next_checks_on) printf '%s' '
+  - 依存の照合は有効です。最初の OSV の npm アドバイザリの取り込みには約 3 時間以上かかります（15 分おきに 10 回ほどの実行）。終わるまでは、照合の結果は "stale" で終了コードは 2 になります（空の結果を問題なしと誤解しないためです）。進み具合は「管理」の「OSV の同期の状態」で見られます。そのあとプロジェクトを作り、「トークン」タブでトークンを発行して CLI を動かしてください（docs/docker.ja.md の「依存の照合を有効にする」）。' ;;
+    next_checks_off) printf '%s' '
+  - 依存の照合は無効です。アドバイザリは取得されず、トークンも発行できません。有効にするには、docs/docker.ja.md の「依存の照合を有効にする」を見てください。' ;;
+    next_proxy) printf '%s' '
+  - リバースプロキシの転送先を http://127.0.0.1:33000 にして、Host は変えずに渡してください（docs/docker.ja.md）。' ;;
+    next_locale) printf '%s' '
+  - 画面は、利用者が別の言語を選ぶまで、ここで選んだ言語で表示されます。通知メールの言語は今のままです。' ;;
+  esac
+}
+
+# msg KEY [ARGS...]: a line of the chosen language (the format is ours; the arguments are data)
+msg() {
+  local key=$1 fmt
+  shift
+  if [ "$LANG_CODE" = ja ]; then fmt=$(fmt_ja "$key"); else fmt=$(fmt_en "$key"); fi
+  # shellcheck disable=SC2059
+  printf -- "$fmt\n" "$@"
+}
+
+# The format of a message without the newline msg adds (for a prompt)
+msg_raw() {
+  if [ "$LANG_CODE" = ja ]; then fmt_ja "$1"; else fmt_en "$1"; fi
+}
+
+die() {
+  {
+    printf 'ceviora: '
+    msg "$@"
+  } >&2
+  exit 1
+}
+
+is_tty() { [ -t 0 ] && [ -t 1 ]; }
+
+restore_tty() {
+  if [ -t 0 ]; then stty echo 2>/dev/null || true; fi
+}
+trap restore_tty EXIT
+trap 'restore_tty; exit 130' INT TERM
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Arguments
+# ---------------------------------------------------------------------------------------------------------------------
+
+CMD=""
+OPT_LANG=""
+OPT_PORT=""
+OPT_PORT_SET=0
+OPT_STOP=0
+OPT_RESET=0
+OPT_YES=0
+OPT_HELP=0
+
+LANG_CODE=$(infer_lang)
+
+parse_args() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      demo | setup)
+        if [ -n "$CMD" ]; then die unknown_option "$1"; fi
+        CMD=$1
+        ;;
+      --lang)
+        [ $# -ge 2 ] || die option_value "$1"
+        set_lang "$2"
+        shift
+        ;;
+      --lang=*) set_lang "${1#--lang=}" ;;
+      --port)
+        [ $# -ge 2 ] || die option_value "$1"
+        OPT_PORT=$2
+        OPT_PORT_SET=1
+        shift
+        ;;
+      --port=*)
+        OPT_PORT=${1#--port=}
+        OPT_PORT_SET=1
+        ;;
+      --stop) OPT_STOP=1 ;;
+      --reset) OPT_RESET=1 ;;
+      --yes | -y) OPT_YES=1 ;;
+      -h | --help) OPT_HELP=1 ;;
+      *) die unknown_option "$1" ;;
+    esac
+    shift
+  done
+}
+
+# --lang: takes effect at once, so that a later error is told in that language
+set_lang() {
+  case "$1" in
+    en | ja)
+      OPT_LANG=$1
+      LANG_CODE=$1
+      ;;
+    *) die bad_lang ;;
+  esac
+}
+
+validate_args() {
+  if [ "$OPT_PORT_SET" = 1 ]; then
+    [ "$CMD" = demo ] || die option_not_for --port "${CMD:-(none)}"
+    case "$OPT_PORT" in
+      '' | *[!0-9]*) die bad_port ;;
+    esac
+    if [ "${#OPT_PORT}" -gt 5 ] || [ "$OPT_PORT" -lt 1024 ] || [ "$OPT_PORT" -gt 65535 ]; then die bad_port; fi
+  fi
+  if [ "$OPT_STOP" = 1 ] || [ "$OPT_RESET" = 1 ]; then
+    [ "$CMD" = demo ] || die option_not_for "$([ "$OPT_STOP" = 1 ] && echo --stop || echo --reset)" "${CMD:-(none)}"
+  fi
+  if [ "$OPT_STOP" = 1 ] && [ "$OPT_RESET" = 1 ]; then die option_not_for --stop --reset; fi
+  if [ "$OPT_YES" = 1 ] && [ "$OPT_RESET" != 1 ] && [ "$CMD" != demo ]; then die option_not_for --yes "${CMD:-(none)}"; fi
+}
+
+# The language of the run. --lang decides. For `demo` without it: the language the demo was made in (never asked again, not
+# even on a terminal); for --stop and --reset with none saved, the guess from LANG. Otherwise asked (a terminal) or guessed.
+resolve_language() {
+  if [ "$CMD" = demo ] && [ -z "$OPT_LANG" ]; then
+    demo_paths
+    local saved
+    saved=$(demo_saved_lang)
+    if [ -n "$saved" ]; then
+      LANG_CODE=$saved
+      return 0
+    fi
+    if [ "$OPT_STOP" = 1 ] || [ "$OPT_RESET" = 1 ]; then
+      LANG_CODE=$(infer_lang)
+      return 0
+    fi
+  fi
+  choose_language
+}
+
+# Asks for the language unless --lang decided it. Enter takes the guess (from LANG); without a terminal the guess is used.
+choose_language() {
+  [ -z "$OPT_LANG" ] || return 0
+  local guess default answer tries=0
+  guess=$(infer_lang)
+  LANG_CODE=$guess
+  is_tty || return 0
+  default=1
+  [ "$guess" = ja ] && default=2
+  printf '%s:\n  1) English\n  2) 日本語\n' "$(fmt_en pick_language)"
+  while [ "$tries" -lt 3 ]; do
+    # shellcheck disable=SC2059
+    printf -- "$(fmt_en pick_prompt)" "$default"
+    answer=""
+    IFS= read -r answer || answer=""
+    case "$answer" in
+      '') break ;;
+      1 | en | EN | English | english)
+        LANG_CODE=en
+        return 0
+        ;;
+      2 | ja | JA | 日本語)
+        LANG_CODE=ja
+        return 0
+        ;;
+    esac
+    tries=$((tries + 1))
+  done
+  if [ "$default" = 2 ]; then LANG_CODE=ja; else LANG_CODE=en; fi
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Docker
+# ---------------------------------------------------------------------------------------------------------------------
+
+check_docker() {
+  command -v docker >/dev/null 2>&1 || die docker_missing
+  local version minor
+  version=$(docker compose version --short 2>/dev/null) || die compose_missing
+  version=${version#v}
+  case "$version" in
+    [2-9]*) ;;
+    *) die compose_missing ;;
+  esac
+  minor=${version#*.}
+  minor=${minor%%.*}
+  case "$minor" in
+    '' | *[!0-9]*) minor=0 ;;
+  esac
+  case "$version" in
+    2.*) [ "$minor" -ge "$MIN_COMPOSE_MINOR" ] || die compose_old "$version" "$MIN_COMPOSE_MINOR" ;;
+  esac
+  docker info >/dev/null 2>&1 || die daemon_down
+}
+
+# Whether something on this computer listens on the loopback port (bash's own /dev/tcp: no tool needed).
+port_in_use() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1
+}
+
+# A random hex string of exactly 2*N characters from the system's random source; status 1 (and nothing printed) otherwise,
+# so that a short or empty answer never becomes a password.
+random_hex() {
+  local out
+  out=$(LC_ALL=C od -An -N"$1" -v -tx1 /dev/urandom 2>/dev/null | tr -d ' \n') || return 1
+  [ "${#out}" -eq $(($1 * 2)) ] || return 1
+  printf '%s' "$out"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# demo
+# ---------------------------------------------------------------------------------------------------------------------
+
+DEMO_HOME=""
+DEMO_ENV=""
+DEMO_PORTS=""
+DEMO_LOG=""
+DEMO_LANG_FILE=""
+DEMO_PORT=$DEFAULT_APP_PORT
+DEMO_REQUIRED="CEVIORA_DEMO_POSTGRES_PASSWORD CEVIORA_DEMO_APP_DB_PASSWORD CEVIORA_DEMO_MIGRATE_DB_PASSWORD CEVIORA_DEMO_REDIS_PASSWORD CEVIORA_DEMO_JWT_SECRET CEVIORA_DEMO_JWT_REFRESH_SECRET CEVIORA_DEMO_PASSWORD"
+
+demo_paths() {
+  # resolved once: the variables below are dropped from the environment on the first call
+  [ -z "$DEMO_HOME" ] || return 0
+  if [ -n "${CEVIORA_DEMO_HOME:-}" ]; then
+    DEMO_HOME=$CEVIORA_DEMO_HOME
+  elif [ -n "${XDG_STATE_HOME:-}" ]; then
+    DEMO_HOME=$XDG_STATE_HOME/ceviora-demo
+  elif [ -n "${HOME:-}" ]; then
+    DEMO_HOME=$HOME/.local/state/ceviora-demo
+  else
+    die no_home
+  fi
+  DEMO_ENV=$DEMO_HOME/demo.env
+  DEMO_PORTS=$DEMO_HOME/ports.yml
+  DEMO_LOG=$DEMO_HOME/demo.log
+  DEMO_LANG_FILE=$DEMO_HOME/lang
+  # compose lets the shell win over --env-file: nothing of ours or of COMPOSE_* may come in from outside
+  local v
+  for v in $(compgen -v | grep -E '^(CEVIORA_DEMO_|COMPOSE_)'); do unset "$v"; done
+}
+
+dc_demo() {
+  docker compose -p "$DEMO_PROJECT" --project-directory "$ROOT" --env-file "$DEMO_ENV" \
+    -f "$ROOT/docker-compose.demo.yml" -f "$DEMO_PORTS" "$@"
+}
+
+# Whether the demo's secrets file is there with every name it needs (an incomplete one is not trusted)
+demo_env_complete() {
+  [ -f "$DEMO_ENV" ] || return 1
+  local n
+  for n in $DEMO_REQUIRED; do
+    [ -n "$(demo_env_value "$n")" ] || return 1
+  done
+}
+
+# The secrets of the demo, once. Never replaced while the database volume may hold them (the volume keeps the passwords it
+# was made with). Written to a temporary file in the same place and moved, so that no half-written file is ever the real one.
+demo_make_secrets() {
+  demo_env_complete && return 0
+  mkdir -p "$DEMO_HOME" 2>/dev/null || die demo_secrets_failed "$DEMO_HOME"
+  chmod 700 "$DEMO_HOME" 2>/dev/null || true
+  local pg app mig redis jwt jwtr pw tmp="$DEMO_ENV.tmp.$$"
+  pg=$(random_hex 24) && app=$(random_hex 24) && mig=$(random_hex 24) && redis=$(random_hex 24) &&
+    jwt=$(random_hex 32) && jwtr=$(random_hex 32) && pw=$(random_hex 8) || die rand_failed
+  (
+    umask 077
+    set -C
+    {
+      printf 'CEVIORA_DEMO_POSTGRES_PASSWORD=%s\n' "$pg"
+      printf 'CEVIORA_DEMO_APP_DB_PASSWORD=%s\n' "$app"
+      printf 'CEVIORA_DEMO_MIGRATE_DB_PASSWORD=%s\n' "$mig"
+      printf 'CEVIORA_DEMO_REDIS_PASSWORD=%s\n' "$redis"
+      printf 'CEVIORA_DEMO_JWT_SECRET=%s\n' "$jwt"
+      printf 'CEVIORA_DEMO_JWT_REFRESH_SECRET=%s\n' "$jwtr"
+      # meets the password policy: upper, lower, digit and a symbol, 12 or more characters
+      printf 'CEVIORA_DEMO_PASSWORD=Demo.%s!\n' "$pw"
+    } >"$tmp"
+  ) && mv -f "$tmp" "$DEMO_ENV" || {
+    rm -f "$tmp"
+    die demo_secrets_failed "$DEMO_HOME"
+  }
+  msg demo_secrets_made "$DEMO_ENV"
+}
+
+# The language the demo was made in (the sample data is in it), or nothing
+demo_saved_lang() {
+  [ -f "$DEMO_LANG_FILE" ] || return 0
+  local v=""
+  IFS= read -r v <"$DEMO_LANG_FILE" || true
+  case "$v" in en | ja) printf '%s' "$v" ;; esac
+}
+
+demo_save_lang() {
+  local tmp="$DEMO_LANG_FILE.tmp.$$"
+  (
+    umask 077
+    printf '%s\n' "$LANG_CODE" >"$tmp"
+  ) && mv -f "$tmp" "$DEMO_LANG_FILE" || rm -f "$tmp"
+}
+
+# the value of NAME in the demo env file (a plain KEY=value file made by this script)
+demo_env_value() {
+  sed -n "s/^$1=//p" "$DEMO_ENV" | head -n 1
+}
+
+demo_write_ports() {
+  (
+    umask 077
+    printf "services:\n  app:\n    ports: !override\n      - '127.0.0.1:%s:33000'\n" "$DEMO_PORT" >"$DEMO_PORTS"
+  )
+}
+
+# What a step prints when it fails: the step, the end of its log, and the way on.
+demo_fail() {
+  {
+    echo
+    msg step_failed "$(msg "$1" "$DEMO_LOG")"
+    msg step_log "$DEMO_LOG"
+    tail -n 25 "$DEMO_LOG" 2>/dev/null | sed 's/^/    /'
+    echo
+    if [ "$1" = demo_seed ] && grep -q 'demo seed: refused' "$DEMO_LOG" 2>/dev/null; then
+      local saved
+      saved=$(demo_saved_lang)
+      if [ -n "$saved" ] && [ "$saved" != "$LANG_CODE" ]; then msg demo_seed_refused_kept "$saved"; else msg demo_seed_refused; fi
+    else
+      msg demo_retry
+    fi
+  } >&2
+  exit 1
+}
+
+# demo_step KEY ARG COMMAND...: prints the step (ARG fills its %s), runs the command with its output in the log, times it
+demo_step() {
+  local key=$1 arg=$2 start rc
+  shift 2
+  msg "$key" "$arg"
+  start=$SECONDS
+  "$@" >>"$DEMO_LOG" 2>&1
+  rc=$?
+  [ "$rc" -eq 0 ] || demo_fail "$key"
+  msg done_in "$((SECONDS - start))"
+}
+
+# --lang names another language than the one the demo was made in: the sample data is replaced, and what was added in the
+# demo with it. Ask (a terminal) or need --yes (no terminal).
+demo_confirm_language_change() {
+  local saved
+  saved=$(demo_saved_lang)
+  [ -n "$OPT_LANG" ] && [ -n "$saved" ] && [ "$saved" != "$LANG_CODE" ] || return 0
+  [ "$OPT_YES" = 1 ] && return 0
+  is_tty || die demo_lang_need_yes
+  # shellcheck disable=SC2059
+  printf -- "$(msg_raw ask_demo_lang)" "$saved"
+  local answer=""
+  IFS= read -r answer || answer=""
+  case "$answer" in
+    y | Y | yes | Yes | YES | はい) ;;
+    *)
+      msg reset_cancel
+      exit 0
+      ;;
+  esac
+}
+
+demo_up() {
+  demo_check_ownership
+  # secrets gone (or not whole) but the database kept: a new password would not open it
+  if ! demo_env_complete && [ "$DS_VOLUME" = 1 ]; then
+    die demo_orphan "$DEMO_VOLUME" "$DEMO_ENV"
+  fi
+  demo_confirm_language_change
+  demo_make_secrets
+  # the port of the last run is kept unless --port says another
+  local previous=""
+  if [ -f "$DEMO_PORTS" ]; then
+    previous=$(sed -n "s/.*'127\.0\.0\.1:\([0-9]*\):33000'.*/\1/p" "$DEMO_PORTS" | head -n 1)
+  fi
+  if [ -n "$OPT_PORT" ]; then DEMO_PORT=$OPT_PORT; elif [ -n "$previous" ]; then DEMO_PORT=$previous; fi
+  export CEVIORA_DEMO_LOCALE=$LANG_CODE
+  export CEVIORA_DEMO_APP_URL="http://localhost:$DEMO_PORT"
+  # our own app already listening on this port is not a conflict: compose recreates it
+  local running=""
+  if [ "$previous" = "$DEMO_PORT" ]; then
+    running=$(dc_demo ps --status running -q app 2>/dev/null | head -n 1)
+  fi
+  if [ -z "$running" ] && port_in_use "$DEMO_PORT"; then die port_busy "$DEMO_PORT"; fi
+  demo_write_ports
+  : >"$DEMO_LOG"
+  chmod 600 "$DEMO_LOG" 2>/dev/null || true
+
+  demo_step demo_build "$DEMO_LOG" dc_demo --profile setup build app migrate seed
+  demo_step demo_db "" dc_demo up -d --wait postgres redis
+  demo_step demo_migrate "" dc_demo --profile setup run --rm -T migrate
+  demo_step demo_seed "" dc_demo --profile setup run --rm -T seed
+  demo_save_lang
+  demo_step demo_app "" dc_demo up -d --wait --wait-timeout 300 app
+
+  msg demo_ready "$CEVIORA_DEMO_APP_URL" "demo@example.com" "$(demo_env_value CEVIORA_DEMO_PASSWORD)"
+  echo
+  msg browser_note
+}
+
+demo_export_for_down() {
+  export CEVIORA_DEMO_LOCALE=$LANG_CODE CEVIORA_DEMO_APP_URL="http://localhost:$DEMO_PORT"
+  [ -f "$DEMO_PORTS" ] || demo_write_ports
+}
+
+# What Docker has by that kind and name, read from the list (a failure to answer is not "none": the script stops, and nothing
+# has been changed). docker_load_names KIND puts the names in DOCKER_NAMES, one per line; call it directly, not in $( ).
+DOCKER_NAMES=""
+docker_load_names() {
+  local out
+  case "$1" in
+    volume) out=$(docker volume ls -q 2>/dev/null) || die docker_failed "docker volume ls" ;;
+    network) out=$(docker network ls --format '{{.Name}}' 2>/dev/null) || die docker_failed "docker network ls" ;;
+    container) out=$(docker ps -a --format '{{.Names}}' 2>/dev/null) || die docker_failed "docker ps -a" ;;
+  esac
+  DOCKER_NAMES=$out
+}
+
+# Whether a volume, network or container of exactly that name exists
+docker_has() {
+  docker_load_names "$1"
+  grep -qxF -- "$2" <<<"$DOCKER_NAMES"
+}
+
+# What Docker has of the demo, read once: the volume and the network (with their labels), the containers that carry the demo
+# label AND the compose project label, every container of the project, and the images that carry the demo label.
+DS_VOLUME=0
+DS_VOLUME_LABEL=""
+DS_NETWORK=0
+DS_NETWORK_LABEL=""
+DS_OURS=""
+DS_PROJECT=""
+DS_IMAGES=""
+demo_state_load() {
+  local out
+  DS_VOLUME=0
+  DS_NETWORK=0
+  DS_VOLUME_LABEL=""
+  DS_NETWORK_LABEL=""
+  if docker_has volume "$DEMO_VOLUME"; then
+    DS_VOLUME=1
+    DS_VOLUME_LABEL=$(docker volume inspect -f '{{ index .Labels "'"$DEMO_LABEL_KEY"'" }}' "$DEMO_VOLUME" 2>/dev/null) || die docker_failed "docker volume inspect"
+  fi
+  if docker_has network ceviora-demo-network; then
+    DS_NETWORK=1
+    DS_NETWORK_LABEL=$(docker network inspect -f '{{ index .Labels "'"$DEMO_LABEL_KEY"'" }}' ceviora-demo-network 2>/dev/null) || die docker_failed "docker network inspect"
+  fi
+  DS_OURS=$(docker ps -aq --filter "label=$DEMO_LABEL" --filter "label=com.docker.compose.project=$DEMO_PROJECT" 2>/dev/null) || die docker_failed "docker ps"
+  DS_PROJECT=$(docker ps -aq --filter "label=com.docker.compose.project=$DEMO_PROJECT" 2>/dev/null) || die docker_failed "docker ps"
+  out=$(docker image ls -q --filter "label=$DEMO_LABEL" 2>/dev/null) || die docker_failed "docker image ls"
+  DS_IMAGES=$(printf '%s\n' "$out" | sort -u)
+}
+
+# Which thing of the demo's name is not the demo's, from the state just read: volume, containers, network, or nothing
+demo_foreign() {
+  local id
+  if [ "$DS_VOLUME" = 1 ] && [ "$DS_VOLUME_LABEL" != 1 ]; then
+    echo volume
+    return 0
+  fi
+  for id in $DS_PROJECT; do
+    case " $(printf '%s ' $DS_OURS) " in *" $id "*) ;; *)
+      echo containers
+      return 0
+      ;;
+    esac
+  done
+  if [ "$DS_NETWORK" = 1 ] && [ "$DS_NETWORK_LABEL" != 1 ]; then
+    echo network
+    return 0
+  fi
+  echo ""
+}
+
+# Reads the state and stops (nothing is changed yet) when a volume, a container or a network that has the name of the demo's is
+# not the demo's: compose would use or remove it. Run before anything that creates, stops or removes, and again right before
+# a removal.
+demo_check_ownership() {
+  local foreign
+  demo_state_load
+  foreign=$(demo_foreign)
+  case "$foreign" in
+    volume) die demo_volume_foreign "$DEMO_VOLUME" "$DEMO_VOLUME" ;;
+    containers) die demo_containers_foreign "$DEMO_PROJECT" "$DEMO_PROJECT" ;;
+    network) die demo_network_foreign ceviora-demo-network ;;
+  esac
+}
+
+demo_leftovers() {
+  [ -n "$DS_OURS" ] || [ "$DS_VOLUME" = 1 ]
+}
+
+demo_stop() {
+  demo_check_ownership
+  if ! demo_env_complete; then
+    local ids=$DS_OURS
+    if [ -z "$ids" ]; then
+      msg demo_nothing
+      return 0
+    fi
+    # shellcheck disable=SC2086
+    docker stop $ids >/dev/null || exit 1
+    msg demo_stopped
+    return 0
+  fi
+  demo_export_for_down
+  # no -v: the data stays
+  dc_demo down --remove-orphans || exit 1
+  msg demo_stopped
+}
+
+demo_has_images() {
+  [ -n "$DS_IMAGES" ]
+}
+
+# The images that `demo` built, by label (read by demo_state_load). The base images (postgres, redis, node) stay: other
+# projects use them.
+demo_remove_images() {
+  local image
+  for image in $DS_IMAGES; do
+    docker image rm "$image" >/dev/null 2>&1 || msg reset_image_kept "$image"
+  done
+}
+
+# The demo's containers (found by both labels), its network and its volume (read by demo_state_load and checked to be the
+# demo's by demo_check_ownership); nothing else
+demo_remove_by_name() {
+  local ids=$DS_OURS
+  # shellcheck disable=SC2086
+  if [ -n "$ids" ]; then docker rm -f $ids >/dev/null 2>&1 || true; fi
+  if [ "$DS_NETWORK" = 1 ]; then docker network rm ceviora-demo-network >/dev/null 2>&1 || true; fi
+  if [ "$DS_VOLUME" = 1 ]; then docker volume rm "$DEMO_VOLUME" >/dev/null 2>&1 || true; fi
+}
+
+# The files this script made. Only those.
+demo_remove_files() {
+  rm -f "$DEMO_ENV" "$DEMO_ENV".tmp.* "$DEMO_PORTS" "$DEMO_LOG" "$DEMO_LANG_FILE" "$DEMO_LANG_FILE".tmp.*
+  rmdir "$DEMO_HOME" 2>/dev/null || true
+}
+
+demo_any_file() {
+  [ -d "$DEMO_HOME" ] || return 1
+  local f
+  for f in "$DEMO_ENV" "$DEMO_ENV".tmp.* "$DEMO_PORTS" "$DEMO_LOG" "$DEMO_LANG_FILE" "$DEMO_LANG_FILE".tmp.*; do
+    [ -e "$f" ] && return 0
+  done
+  return 1
+}
+
+demo_reset() {
+  demo_check_ownership
+  local orphan=0
+  if ! demo_env_complete; then
+    if ! demo_leftovers && ! demo_has_images; then
+      # nothing in Docker: the files of the demo are still removed, then it is said
+      if demo_any_file; then
+        demo_remove_files
+        msg reset_files_done
+      else
+        msg demo_nothing
+      fi
+      return 0
+    fi
+    orphan=1
+  fi
+  if [ "$OPT_YES" != 1 ]; then
+    is_tty || die reset_need_yes
+    local answer=""
+    if [ "$orphan" = 1 ]; then
+      # shellcheck disable=SC2059
+      printf -- "$(msg_raw reset_ask_orphan)" "$DEMO_VOLUME"
+    else
+      # shellcheck disable=SC2059
+      printf -- "$(msg_raw reset_ask)" "$DEMO_VOLUME"
+    fi
+    IFS= read -r answer || answer=""
+    case "$answer" in
+      yes | YES | Yes) ;;
+      *)
+        msg reset_cancel
+        return 0
+        ;;
+    esac
+  fi
+  # right before the removal: the state may have changed since the first look (or since the question)
+  demo_check_ownership
+  if [ "$orphan" = 1 ]; then
+    demo_remove_by_name
+  else
+    demo_export_for_down
+    # if compose cannot do it (a file it needs is damaged), the same by label
+    dc_demo down -v --remove-orphans || demo_remove_by_name
+  fi
+  demo_remove_images
+  # the volume is the data: while it is there the reset is not done, and the secrets that open it stay
+  if docker_has volume "$DEMO_VOLUME"; then die reset_incomplete "$DEMO_VOLUME"; fi
+  # last: while they are there, a reset that stopped half-way can be run again
+  demo_remove_files
+  msg reset_done
+}
+
+cmd_demo() {
+  demo_paths
+  check_docker
+  [ -f "$ROOT/docker-compose.demo.yml" ] || die not_checkout
+  if [ "$OPT_STOP" = 1 ]; then
+    demo_stop
+    return
+  fi
+  if [ "$OPT_RESET" = 1 ]; then
+    demo_reset
+    return
+  fi
+  demo_up
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# setup
+# ---------------------------------------------------------------------------------------------------------------------
+
+SETUP_DONE=""
+EXTRA_FILE=${CEVIORA_COMPOSE_EXTRA:-}
+
+dc_prod() {
+  if [ -n "$EXTRA_FILE" ]; then
+    docker compose -f "$ROOT/docker-compose.yml" -f "$EXTRA_FILE" "$@"
+  else
+    docker compose -f docker-compose.yml "$@"
+  fi
+}
+
+setup_note_done() {
+  if [ -z "$SETUP_DONE" ]; then SETUP_DONE=$(msg "$1"); else SETUP_DONE="$SETUP_DONE, $(msg "$1")"; fi
+}
+
+# An .env is there. If the production volumes are there too, moving the .env away would only lead to "stack exists": say to
+# keep it and continue by hand. Otherwise it is a leftover: say how to start over.
+setup_env_exists() {
+  local volumes="ceviora-prod_postgres_data ceviora-prod_redis_data" found="" v
+  v=$(sed -n "s/^CEVIORA_PROD_POSTGRES_VOLUME=//p" .env 2>/dev/null | head -n 1 | tr -d "'\"")
+  [ -z "$v" ] || volumes="$volumes $v"
+  for v in $volumes; do
+    if docker_has volume "$v"; then found=1; fi
+  done
+  if [ -n "$found" ]; then
+    {
+      printf 'ceviora: '
+      msg env_exists_stack
+      printf '    %s\n' "$CMD_UP"
+      msg env_exists_stack_continue | sed 's/^/  /'
+      printf '%s\n' "$CMD_BUILD" "$CMD_DB" "$CMD_MIGRATE" "$CMD_UP" | sed 's/^/    /'
+      msg env_exists_stack_admin | sed 's/^/  /'
+      printf '%s\n' "$CMD_TOOLS_BUILD" "$CMD_ADMIN" | sed 's/^/    /'
+    } >&2
+    exit 1
+  fi
+  die env_exists
+}
+
+# The one-off account tool has done its work; it is built again when it is needed next (docker-compose.yml, service `tools`)
+setup_remove_tools_image() {
+  [ -z "$EXTRA_FILE" ] || return 0
+  docker image rm ceviora-prod-tools:local >/dev/null 2>&1 || true
+}
+
+# setup_fail STEP_KEY NEXT_COMMANDS: what stopped, what is done, and what to type next
+setup_fail() {
+  local step=$1 next=$2
+  {
+    echo
+    msg setup_failed "$(msg "$step")"
+    msg setup_state_done "${SETUP_DONE:-$(msg setup_nothing_done)}"
+    msg setup_state_next
+    printf '%s\n' "$next" | sed 's/^/    /'
+  } >&2
+  exit 1
+}
+
+CMD_TOOLS_BUILD='docker compose -f docker-compose.yml --profile tools build --pull --no-cache tools'
+CMD_ADMIN="docker compose -f docker-compose.yml --profile tools run --rm tools scripts/user-create.ts '<email>' --name '<name>' --role SUPER_ADMIN --apply"
+CMD_BUILD='docker compose -f docker-compose.yml --profile migrate --profile tools build --pull --no-cache app migrate tools'
+CMD_DB='docker compose -f docker-compose.yml up -d postgres redis'
+CMD_MIGRATE='docker compose -f docker-compose.yml --profile migrate run --rm -T migrate'
+CMD_UP='docker compose -f docker-compose.yml up -d'
+
+# Stops when a Ceviora production stack of the default names is on this computer (the names of docker-compose.yml): a new
+# .env would make compose reuse its volumes with other passwords and recreate its containers.
+setup_check_existing_stack() {
+  [ -z "$EXTRA_FILE" ] || return 0
+  local found="" name
+  docker_load_names container
+  for name in ceviora-postgres-prod ceviora-redis-prod ceviora-app-prod ceviora-worker-prod ceviora-migrate-prod; do
+    if grep -qxF -- "$name" <<<"$DOCKER_NAMES"; then found="$found $name"; fi
+  done
+  docker_load_names volume
+  for name in ceviora-prod_postgres_data ceviora-prod_redis_data; do
+    if grep -qxF -- "$name" <<<"$DOCKER_NAMES"; then found="$found $name"; fi
+  done
+  [ -z "$found" ] || die stack_exists "${found# }"
+}
+
+# The app, PostgreSQL and Redis are published on 127.0.0.1:33000, :35432 and :46379 whatever the URL is (https behind a
+# proxy too). Says which of them are in use. With CEVIORA_COMPOSE_EXTRA the ports are the operator's own.
+SETUP_PORTS="33000 35432 46379"
+setup_check_ports() {
+  [ -z "$EXTRA_FILE" ] || return 0
+  local port busy=""
+  for port in $SETUP_PORTS; do
+    if port_in_use "$port"; then busy="$busy, $port"; fi
+  done
+  [ -z "$busy" ] || die setup_port_busy "${busy#, }"
+}
+
+# A variable of the shell wins over .env in compose. Stops, naming (never showing the value of) every variable that
+# docker-compose.yml reads or that sets the compose project, when the shell holds one.
+setup_check_environment() {
+  local names found="" n
+  names="COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_FILE COMPOSE_ENV_FILES $(grep -o '\${[A-Z_][A-Z0-9_]*' "$ROOT/docker-compose.yml" | tr -d '${' | sort -u | tr '\n' ' ')"
+  for n in $names; do
+    # the names come from the pattern above: capitals, digits and underscores only
+    if eval "[ \"\${$n+set}\" = set ]"; then found="$found $n"; fi
+  done
+  [ -z "$found" ] || die env_override "${found# }"
+}
+
+# ask_line PROMPT_KEY [ARG...]: a visible answer into REPLY_LINE
+REPLY_LINE=""
+ask_line() {
+  local key=$1
+  shift
+  # shellcheck disable=SC2059
+  printf -- "$(msg_raw "$key")" "$@"
+  REPLY_LINE=""
+  IFS= read -r REPLY_LINE || REPLY_LINE=""
+  # blanks around an answer are not part of it (only the password keeps them: ask_secret)
+  REPLY_LINE=${REPLY_LINE#"${REPLY_LINE%%[![:space:]]*}"}
+  REPLY_LINE=${REPLY_LINE%"${REPLY_LINE##*[![:space:]]}"}
+}
+
+# ask_yes_no PROMPT_KEY DEFAULT(y|n) [soft]: into REPLY_YN. Empty takes the default; y, yes and はい are yes; n, no and いいえ are no;
+# anything else is asked again (3 tries), so that a typo never turns a feature on or off
+REPLY_YN=""
+ask_yes_no() {
+  local tries=0
+  while :; do
+    ask_line "$1"
+    case "$REPLY_LINE" in
+      '') REPLY_YN=$2 ;;
+      y | Y | yes | Yes | YES | はい) REPLY_YN=y ;;
+      n | N | no | No | NO | いいえ) REPLY_YN=n ;;
+      *) REPLY_YN="" ;;
+    esac
+    [ -z "$REPLY_YN" ] || return 0
+    msg bad_yes_no
+    tries=$((tries + 1))
+    if [ "$tries" -ge 3 ]; then
+      # `soft`: for a question whose wrong answer must not stop the run; the answer is then "no"
+      if [ "${3:-}" = soft ]; then
+        REPLY_YN=n
+        return 0
+      fi
+      die too_many
+    fi
+  done
+}
+
+# ask_secret PROMPT_KEY: an answer that is not shown, into REPLY_LINE
+ask_secret() {
+  # shellcheck disable=SC2059
+  printf -- "$(msg_raw "$1")"
+  REPLY_LINE=""
+  IFS= read -rs REPLY_LINE || REPLY_LINE=""
+  echo
+}
+
+# The length of $1 as the app counts it (UTF-16 units, like JavaScript's .length), with no child process and no locale of the
+# computer: a password must not become an argument of anything. In the C locale the bytes are counted; the continuation bytes
+# (80 to BF) of UTF-8 are taken off, so each character counts once, and a 4-byte character (F0 to F7: above U+FFFF) counts twice.
+char_length() {
+  local LC_ALL=C
+  local rest=${1//[$'\x80'-$'\xbf']/} wide
+  wide=${rest//[!$'\xf0'-$'\xf7']/}
+  printf '%s' $((${#rest} + ${#wide}))
+}
+
+# The policy of the app: 12 or more characters, an upper-case letter, a lower-case letter, a digit and one of !@#$%^&*(),.?":{}|<>
+# The letters are judged in the C locale: in others [A-Z] also matches lower-case letters (and the reverse), and a
+# password the app then refuses would fail the administrator's creation after the long build. The length is counted first,
+# in characters, as the app counts them.
+password_ok() {
+  local p=$1 len
+  len=$(char_length "$p")
+  [ "$len" -ge 12 ] || return 1
+  local LC_ALL=C
+  case "$p" in *[A-Z]*) ;; *) return 1 ;; esac
+  case "$p" in *[a-z]*) ;; *) return 1 ;; esac
+  case "$p" in *[0-9]*) ;; *) return 1 ;; esac
+  case "$p" in *[\!@\#\$%^\&*\(\),.\?\":\{\}\|\<\>]*) ;; *) return 1 ;; esac
+  return 0
+}
+
+# the password, twice, never shown, into ADMIN_PW (a shell variable only: not an argument, not the environment)
+ADMIN_PW=""
+ask_password() {
+  local tries=0 first
+  while [ "$tries" -lt 3 ]; do
+    ask_secret ask_password
+    first=$REPLY_LINE
+    ask_secret ask_password2
+    if [ "$first" != "$REPLY_LINE" ]; then
+      msg password_mismatch
+    elif ! password_ok "$first"; then
+      msg password_weak
+    else
+      ADMIN_PW=$first
+      return 0
+    fi
+    tries=$((tries + 1))
+  done
+  die too_many
+}
+
+# parse_public_url URL: sets PUBLIC_URL (normalized) and HOPS, or returns 1 with the reason printed
+PUBLIC_URL=""
+HOPS=0
+parse_public_url() {
+  local raw=$1 scheme host port rest
+  raw=${raw%/}
+  local pattern='^(https?)://([A-Za-z0-9.-]+)(:([0-9]{1,5}))?$'
+  if ! [[ $raw =~ $pattern ]]; then
+    msg bad_url
+    return 1
+  fi
+  scheme=$(printf '%s' "${BASH_REMATCH[1]}" | tr 'A-Z' 'a-z')
+  host=$(printf '%s' "${BASH_REMATCH[2]}" | tr 'A-Z' 'a-z')
+  port=${BASH_REMATCH[4]}
+  rest=""
+  if [ "$scheme" = http ]; then
+    case "$host" in
+      localhost | 127.0.0.1) ;;
+      *)
+        msg http_only_local "$DEFAULT_APP_PORT"
+        return 1
+        ;;
+    esac
+    if [ -z "$EXTRA_FILE" ] && [ "${port:-80}" != "$DEFAULT_APP_PORT" ]; then
+      msg http_port "$DEFAULT_APP_PORT" "$DEFAULT_APP_PORT"
+      return 1
+    fi
+    HOPS=0
+  else
+    HOPS=1
+  fi
+  [ -z "$port" ] || rest=":$port"
+  PUBLIC_URL="$scheme://$host$rest"
+  return 0
+}
+
+# The rule of scripts/lib/create-user.ts (the zod email of the app: ASCII only, no empty or leading dots in a row, labels that
+# do not start with a hyphen, a TLD of two letters or more), and not an address that starts with `-` (the tool would read it
+# as an option). Kept equal to it by a test.
+email_ok() {
+  local LC_ALL=C
+  local pattern="^([A-Za-z0-9_'+-]+\\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\\.)+[A-Za-z]{2,}\$"
+  [ "${#1}" -le 254 ] || return 1
+  case "$1" in -*) return 1 ;; esac
+  [[ $1 =~ $pattern ]]
+}
+
+# 1 to 100 characters, no control character, not starting with `-` (the same reason). Quotes and apostrophes are fine.
+name_ok() {
+  # judged after the blanks around it are taken off (the account tool trims it too); only blanks is empty
+  local n=${1#"${1%%[![:space:]]*}"}
+  n=${n%"${n##*[![:space:]]}"}
+  [ -n "$n" ] && [ "$(char_length "$n")" -le 100 ] || return 1
+  case "$n" in -*) return 1 ;; esac
+  ! [[ $n =~ [[:cntrl:]] ]]
+}
+
+# A value that can be written to .env between single quotes: no single quote, no backslash at the end, and no line break or other control character
+# (a line break would start another line of .env: an injected setting).
+env_value_ok() {
+  case "$1" in
+    *\'*) return 1 ;;
+    # a backslash at the end can join the closing quote with what follows
+    *\\) return 1 ;;
+  esac
+  ! [[ $1 =~ [[:cntrl:]] ]]
+}
+
+# One line of .env for NAME=VALUE: the value between single quotes, which Compose reads literally ($, #, spaces and
+# quotes of the other kind stay as they are). Refuses (status 1, nothing printed) a value env_value_ok refuses.
+env_line() {
+  env_value_ok "$2" || return 1
+  printf "%s='%s'\n" "$1" "$2"
+}
+
+from_ok() {
+  env_value_ok "$1" || return 1
+  local pattern='^[^<>[:space:]@]+@[^<>[:space:]@]+\.[^<>[:space:]@]+$|^[^<>]+<[^<>[:space:]@]+@[^<>[:space:]@]+\.[^<>[:space:]@]+>$'
+  [ "$(char_length "$1")" -le 254 ] && [[ $1 =~ $pattern ]]
+}
+
+CHECKS_ON=1
+MAIL_ON=0
+SMTP_HOST_V=""
+SMTP_PORT_V=587
+SMTP_USER_V=""
+SMTP_PASS_V=""
+SMTP_FROM_V=""
+ADMIN_EMAIL=""
+ADMIN_NAME=""
+
+# ask_valid PROMPT_KEY CHECK_FUNCTION BAD_KEY [env]: asks until the answer passes (3 tries), into REPLY_LINE. With `env` the
+# answer must also be writable to .env (the email and the name are not written there: their own checks are all they need)
+ask_valid() {
+  local tries=0
+  while :; do
+    ask_line "$1"
+    if [ "${4:-}" != env ] || env_value_ok "$REPLY_LINE"; then
+      if "$2" "$REPLY_LINE"; then return 0; fi
+      msg "$3"
+    else
+      msg bad_value
+    fi
+    tries=$((tries + 1))
+    [ "$tries" -lt 3 ] || die too_many
+  done
+}
+
+host_ok() { [ -n "$1" ] && [ "${#1}" -le 253 ] && [[ $1 =~ ^[A-Za-z0-9.-]+$ ]]; }
+smtp_port_ok() { [[ $1 =~ ^[0-9]{1,5}$ ]] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
+
+setup_mail_questions() {
+  msg mail_starttls
+  ask_valid ask_smtp_host host_ok bad_host env
+  SMTP_HOST_V=$REPLY_LINE
+  local tries=0
+  while :; do
+    ask_line ask_smtp_port
+    [ -n "$REPLY_LINE" ] || REPLY_LINE=587
+    if smtp_port_ok "$REPLY_LINE"; then break; fi
+    msg bad_smtp_port
+    tries=$((tries + 1))
+    [ "$tries" -lt 3 ] || die too_many
+  done
+  SMTP_PORT_V=$REPLY_LINE
+  tries=0
+  while :; do
+    ask_line ask_smtp_user
+    if env_value_ok "$REPLY_LINE"; then break; fi
+    msg bad_value
+    tries=$((tries + 1))
+    [ "$tries" -lt 3 ] || die too_many
+  done
+  SMTP_USER_V=$REPLY_LINE
+  if [ -n "$SMTP_USER_V" ]; then
+    tries=0
+    while :; do
+      ask_secret ask_smtp_pass
+      if [ -n "$REPLY_LINE" ] && env_value_ok "$REPLY_LINE"; then break; fi
+      msg bad_value
+      tries=$((tries + 1))
+      [ "$tries" -lt 3 ] || die too_many
+    done
+    SMTP_PASS_V=$REPLY_LINE
+  fi
+  ask_valid ask_smtp_from from_ok bad_from env
+  SMTP_FROM_V=$REPLY_LINE
+}
+
+setup_questions() {
+  local tries=0
+  msg setup_intro
+  echo
+  while :; do
+    ask_line ask_url "$DEFAULT_APP_PORT" "$DEFAULT_APP_PORT"
+    [ -n "$REPLY_LINE" ] || REPLY_LINE="http://localhost:$DEFAULT_APP_PORT"
+    if parse_public_url "$REPLY_LINE"; then break; fi
+    tries=$((tries + 1))
+    [ "$tries" -lt 3 ] || die too_many
+  done
+  if [ "$HOPS" = 0 ]; then msg url_hops_zero; else msg url_hops_one; fi
+  ask_valid ask_email email_ok bad_email
+  ADMIN_EMAIL=$REPLY_LINE
+  ask_valid ask_name name_ok bad_name
+  ADMIN_NAME=$REPLY_LINE
+  ask_password
+  echo
+  msg checks_explain
+  ask_yes_no ask_checks y
+  if [ "$REPLY_YN" = y ]; then CHECKS_ON=1; else CHECKS_ON=0; fi
+  echo
+  ask_yes_no ask_mail n
+  if [ "$REPLY_YN" = y ]; then MAIL_ON=1; else MAIL_ON=0; fi
+  if [ "$MAIL_ON" = 1 ]; then setup_mail_questions; fi
+  echo
+}
+
+# The lines of .env for the mail settings (SMTP_SECURE true only for port 465: other ports use STARTTLS)
+setup_mail_lines() {
+  local secure=false
+  [ "$SMTP_PORT_V" = 465 ] && secure=true
+  env_line SMTP_HOST "$SMTP_HOST_V" || return 1
+  env_line SMTP_PORT "$SMTP_PORT_V" || return 1
+  env_line SMTP_SECURE "$secure" || return 1
+  if [ -n "$SMTP_USER_V" ]; then
+    env_line SMTP_USER "$SMTP_USER_V" || return 1
+    env_line SMTP_PASS "$SMTP_PASS_V" || return 1
+  fi
+  env_line EMAIL_FROM "$SMTP_FROM_V" || return 1
+}
+
+# The whole content of .env on standard output. Status 2 when the system gave no random bytes (nothing is printed then),
+# 1 when a value cannot be written.
+setup_env_content() {
+  local pg app mig redis jwt jwtr
+  pg=$(random_hex 32) && app=$(random_hex 32) && mig=$(random_hex 32) && redis=$(random_hex 32) &&
+    jwt=$(random_hex 32) && jwtr=$(random_hex 32) || return 2
+  printf 'APP_URL=%s\n' "$PUBLIC_URL"
+  printf 'TRUSTED_PROXY_HOPS=%s\n' "$HOPS"
+  printf 'CEVIORA_DEFAULT_LOCALE=%s\n' "$LANG_CODE"
+  printf 'POSTGRES_USER=ceviora\n'
+  printf 'POSTGRES_DB=ceviora\n'
+  printf 'POSTGRES_PASSWORD=%s\n' "$pg"
+  printf 'CEVIORA_APP_DB_PASSWORD=%s\n' "$app"
+  printf 'CEVIORA_MIGRATE_DB_PASSWORD=%s\n' "$mig"
+  printf 'REDIS_PASSWORD=%s\n' "$redis"
+  printf 'JWT_SECRET=%s\n' "$jwt"
+  printf 'JWT_REFRESH_SECRET=%s\n' "$jwtr"
+  printf 'CEVIORA_PROD_POSTGRES_VOLUME=ceviora-prod_postgres_data\n'
+  printf 'CEVIORA_PROD_REDIS_VOLUME=ceviora-prod_redis_data\n'
+  if [ "$CHECKS_ON" = 1 ]; then
+    printf 'UNIFIED_RATE_LIMITING=true\n'
+    printf 'SUPPLY_CHAIN_TOKEN_ISSUE_ENABLED=true\n'
+    printf 'OSV_SYNC_ENABLED=true\n'
+    printf 'SUPPLY_CHAIN_REMATCH_ENABLED=true\n'
+    printf 'SUPPLY_CHAIN_FINDING_NOTIFY_ENABLED=true\n'
+    # findings older than this are not notified, so that they do not all go out at once
+    printf 'SUPPLY_CHAIN_FINDING_NOTIFY_SINCE=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  fi
+  if [ "$MAIL_ON" = 1 ]; then setup_mail_lines || return 1; fi
+}
+
+# Writes .env (mode 600). `set -C` makes the redirect fail when the file exists: it is never overwritten.
+setup_write_env() {
+  local content rc=0
+  content=$(setup_env_content) || rc=$?
+  [ "$rc" -ne 2 ] || die rand_failed
+  [ "$rc" -eq 0 ] || die bad_value
+  (
+    umask 077
+    set -C
+    printf '%s\n' "$content" >.env
+  ) || die env_exists
+}
+
+# setup_run STEP_KEY NEXT_COMMANDS -- COMMAND...: the output goes to the terminal (the person watches a long build)
+setup_run() {
+  local step=$1 next=$2
+  shift 3
+  msg "$step"
+  "$@" || setup_fail "$step" "$next"
+}
+
+# The password goes to the one-off container on its standard input (a pipe made of a shell builtin): not an argument,
+# not an environment variable, not a file. The email and the name are arguments (they are not secrets).
+setup_make_admin() {
+  printf '%s\n' "$ADMIN_PW" |
+    dc_prod --profile tools run --rm -T tools scripts/user-create.ts "$ADMIN_EMAIL" --name "$ADMIN_NAME" --role SUPER_ADMIN --apply
+}
+
+cmd_setup() {
+  check_docker
+  cd "$ROOT" || exit 1
+  { [ -f docker-compose.yml ] && [ -f Dockerfile ]; } || die not_checkout
+  # before any question: an existing .env is never touched
+  if [ -e .env ]; then setup_env_exists; fi
+  is_tty || die need_terminal
+  setup_check_existing_stack
+  setup_check_environment
+  setup_check_ports
+  setup_questions
+
+  setup_write_env
+  setup_note_done done_env
+  msg wrote_env
+  echo
+
+  local admin_cmd=$CMD_ADMIN
+  setup_run setup_build "$CMD_BUILD
+$CMD_DB
+$CMD_MIGRATE
+$CMD_UP
+$admin_cmd" -- dc_prod --profile migrate --profile tools build --pull --no-cache app migrate tools
+  setup_note_done done_build
+  setup_run setup_db "$CMD_DB
+$CMD_MIGRATE
+$CMD_UP
+$admin_cmd" -- dc_prod up -d --wait postgres redis
+  setup_note_done done_db
+  setup_run setup_migrate "$CMD_MIGRATE
+$CMD_UP
+$admin_cmd" -- dc_prod --profile migrate run --rm -T migrate
+  setup_note_done done_migrate
+  setup_run setup_up "$CMD_UP
+$admin_cmd" -- dc_prod up -d --wait --wait-timeout 300
+  setup_note_done done_up
+  msg setup_admin
+  if ! setup_make_admin; then
+    ADMIN_PW=""
+    setup_fail setup_admin "$admin_cmd"
+  fi
+  ADMIN_PW=""
+  msg setup_done_line
+
+  # The mail note comes first of the next steps when email is not set
+  local next=""
+  if [ "$MAIL_ON" = 1 ]; then next=$(msg next_mail_on); else next=$(msg next_mail_later); fi
+  if [ "$CHECKS_ON" = 1 ]; then next="$next$(msg next_checks_on)"; else next="$next$(msg next_checks_off)"; fi
+  if [ "$HOPS" = 1 ]; then next="$next$(msg next_proxy)"; else next="$next$(msg next_browser)"; fi
+  next="$next$(msg next_more)$(msg next_locale)"
+  setup_remove_tools_image
+  msg setup_ready "$PUBLIC_URL" "$ADMIN_EMAIL" "$next"
+  setup_offer_demo_reset
+}
+
+# With the real one running, the demo is not needed any more: ask (the default keeps it)
+setup_offer_demo_reset() {
+  demo_paths
+  # setup is done: if Docker cannot answer now, nothing is asked and nothing is touched
+  { docker volume ls -q && docker network ls -q && docker ps -aq; } >/dev/null 2>&1 || return 0
+  demo_state_load
+  # a thing of the same name that is not the demo's: not ours to offer to delete
+  [ -z "$(demo_foreign)" ] || return 0
+  # only what carries the demo label counts
+  if [ -z "$DS_OURS" ] && [ "$DS_VOLUME" != 1 ] && [ -z "$DS_IMAGES" ]; then return 0; fi
+  echo
+  ask_yes_no ask_demo_reset n soft
+  if [ "$REPLY_YN" = y ]; then
+    OPT_YES=1
+    demo_reset
+  fi
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# main
+# ---------------------------------------------------------------------------------------------------------------------
+
+main() {
+  parse_args "$@"
+  if [ "$OPT_HELP" = 1 ]; then
+    msg usage "$DEFAULT_APP_PORT"
+    exit 0
+  fi
+  [ -n "$CMD" ] || die needs_command
+  validate_args
+  resolve_language
+  case "$CMD" in
+    demo) cmd_demo ;;
+    setup) cmd_setup ;;
+  esac
+}
+
+# Run only when executed, not when a test sources the file to call its functions
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi

@@ -1,0 +1,73 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "opensearch-2026-05",
+  "title": "@opensearch-project/opensearch compromise (May 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-05-12T00:00:00Z",
+    "end": "2026-05-13T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@opensearch-project/opensearch@3.5.3",
+      "@opensearch-project/opensearch@3.6.2",
+      "@opensearch-project/opensearch@3.7.0",
+      "@opensearch-project/opensearch@3.8.0"
+    ]
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Go back to @opensearch-project/opensearch 3.6.0, or take 3.9.0 or later, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/opensearch-project/opensearch-js/security/advisories/GHSA-27f5-xjrr-q9ff",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/opensearch-project/opensearch-js/issues/1116",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3434",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the advisory covers installs from 00:00 to 10:00 UTC on May 12, 2026; the project says elsewhere that the versions were available for about two and a half hours. The rest of the day is a margin for mirrors and caches.",
+    "variants.readsRunnerMemory is true as a precaution: OSV places this compromise in a family of worms whose payload read the memory of the runner in other incidents (tanstack-2026-05). No source says it for this one.",
+    "variants.wiper is false because no source used here reports a wipe.",
+    "variants.selfPropagating is true because OSV says so; the advisory of the project does not describe what the versions do."
+  ],
+  "advisories": ["GHSA-27f5-xjrr-q9ff", "MAL-2026-3434"]
+}

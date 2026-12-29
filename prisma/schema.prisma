@@ -1,0 +1,1088 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../lib/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                          String                 @id @default(uuid())
+  email                       String                 @unique
+  passwordHash                String
+  name                        String?
+  role                        UserRole               @default(USER)
+  emailVerified               Boolean                @default(false)
+  twoFactorEnabled            Boolean                @default(false)
+  twoFactorSecret             String?
+  twoFactorBackupCodes        String[]               @default([])
+  createdAt                   DateTime               @default(now())
+  updatedAt                   DateTime               @updatedAt
+  lastLoginAt                 DateTime?
+  deletedAt                   DateTime?
+  passwordChangedAt           DateTime?
+  tokensValidAfter            DateTime?
+  failedLoginAttempts         Int                    @default(0)
+  lockedUntil                 DateTime?
+  auditLogs                   AuditLog[]
+  notificationSettings        NotificationSetting[]
+  sessions                    Session[]
+  teamVendorsAdded            TeamVendor[]           @relation("TeamVendorAddedBy")
+  incidentNoticesAcknowledged TeamIncidentNotice[]   @relation("TeamIncidentNoticeAcknowledgedBy")
+  findingsAcknowledged        ProjectFinding[]       @relation("ProjectFindingAcknowledgedBy")
+  findingPeriodsAcknowledged  ProjectFindingPeriod[] @relation("ProjectFindingPeriodAcknowledgedBy")
+  teamMembers                 TeamMember[]
+  userPermissions             UserPermission[]
+  teamInvitations             TeamInvitation[]
+  sentInvitations             TeamInvitation[]       @relation("InvitedBy")
+  supplyChainProjects         SupplyChainProject[]   @relation("SupplyChainProjectCreatedBy")
+  supplyChainTokens           ProjectToken[]         @relation("ProjectTokenCreatedBy")
+  githubInstallations         GithubInstallation[]   @relation("GithubInstallationBoundBy")
+  githubInstallStates         GithubInstallState[]
+  userNotifications           UserNotification[]
+
+  @@index([email])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Session {
+  id           String    @id @default(uuid())
+  userId       String
+  token        String    @unique
+  refreshToken String?   @unique
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastActivity DateTime  @default(now())
+  ipAddress    String?
+  userAgent    String?
+  isActive     Boolean   @default(true)
+  revokedAt    DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([isActive, expiresAt])
+  @@map("sessions")
+}
+
+model Team {
+  id                  String                @id @default(uuid())
+  name                String                @unique
+  description         String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  slug                String                @unique
+  isActive            Boolean               @default(true)
+  deletedAt           DateTime?
+  members             TeamMember[]
+  invitations         TeamInvitation[]
+  supplyChainProjects SupplyChainProject[]
+  vendors             TeamVendor[]
+  incidentNotices     TeamIncidentNotice[]
+  githubInstallations GithubInstallation[]
+  githubInstallStates GithubInstallState[]
+  vendorDismissals    TeamVendorDismissal[]
+
+  @@index([slug])
+  @@index([isActive])
+  @@map("teams")
+}
+
+model TeamMember {
+  id       String         @id @default(uuid())
+  userId   String
+  teamId   String
+  role     TeamMemberRole @default(MEMBER)
+  joinedAt DateTime       @default(now())
+  leftAt   DateTime?
+  team     Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, teamId])
+  @@index([userId])
+  @@index([teamId])
+  @@map("team_members")
+}
+
+model SecurityNewsSource {
+  id              String         @id @default(uuid())
+  name            String         @unique
+  type            NewsSourceType
+  url             String?
+  isActive        Boolean        @default(true)
+  lastFetchedAt   DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  // Feed management, in force from PR 2. registeredAt null = a legacy row (not fetched, not listed).
+  // lastFetchStatus is 'ok' | 'not_modified' | 'error' and lastFetchError a short code such as 'http-status:404'
+  // (never a raw message); both are validated by Zod in PR 2.
+  registeredAt    DateTime?
+  lastSuccessAt   DateTime?
+  lastFetchStatus String?        @db.VarChar(16)
+  lastFetchError  String?        @db.VarChar(64)
+  lastItemCount   Int?
+  news            SecurityNews[]
+
+  @@index([type, isActive])
+  @@map("security_news_sources")
+}
+
+model SecurityNews {
+  id              String             @id @default(uuid())
+  title           String
+  publishedAt     DateTime
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  sourceId        String
+  externalId      String?
+  url             String?
+  source          SecurityNewsSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  vendorIncidents VendorIncident[]
+
+  @@unique([sourceId, externalId])
+  @@index([sourceId])
+  @@index([publishedAt])
+  @@map("security_news")
+}
+
+model NotificationSetting {
+  id             String              @id @default(uuid())
+  userId         String
+  channel        NotificationChannel
+  isEnabled      Boolean             @default(true)
+  settings       Json
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  severityFilter Severity[]
+  schedule       Json?
+  logs           NotificationLog[]
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channel])
+  @@index([userId])
+  @@map("notification_settings")
+}
+
+model NotificationLog {
+  id           String              @id @default(uuid())
+  settingId    String
+  alertId      String?
+  channel      NotificationChannel
+  recipient    String
+  subject      String?
+  content      String
+  status       DeliveryStatus      @default(PENDING)
+  attempts     Int                 @default(0)
+  errorMessage String?
+  sentAt       DateTime?
+  createdAt    DateTime            @default(now())
+  setting      NotificationSetting @relation(fields: [settingId], references: [id], onDelete: Cascade)
+
+  @@index([settingId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("notification_logs")
+}
+
+/// In-app notification stored per user (PTL-8'). Unlike NotificationLog (delivery log, requires a setting),
+/// this is what the bell shows as unread, including for users who were offline.
+/// Writes are idempotent through (userId, type, dedupeKey): use createMany({ skipDuplicates: true }).
+///
+/// Rules for the write path (one helper; the DB only enforces the column lengths):
+/// - Text columns are truncated to the column length before writing (by code point, with a trailing "…"), so one
+///   over-long value cannot fail a whole createMany for every recipient.
+/// - title / body / metadata must never hold secret values, hashes or e-mail addresses. body is plain text and is
+///   rendered as text (never as HTML).
+/// - link is an in-app relative path only (validated on write and again on display).
+/// - `app/services/notification/` is dead code and must not be used for this table.
+model UserNotification {
+  id        String    @id @default(uuid())
+  userId    String
+  /// Same shape as an audit action: "<domain>.<entity>.<event>", e.g. "supply_chain.submission.suspicious".
+  type      String    @db.VarChar(64)
+  severity  Severity  @default(INFO)
+  /// 300: a project name is up to 255 characters and the suspicious subject adds about 25.
+  title     String    @db.VarChar(300)
+  body      String    @db.VarChar(2000)
+  /// Relative path inside the app (never an absolute URL).
+  link      String?   @db.VarChar(512)
+  metadata  Json?
+  /// "<source event id>" (e.g. the audit row id). Never built from external input. Together with userId and type it
+  /// makes a retried job unable to store a second copy.
+  dedupeKey String    @db.VarChar(255)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Idempotent save.
+  @@unique([userId, type, dedupeKey])
+  /// Unread count / unread list: WHERE userId = ? AND readAt IS NULL (ORDER BY createdAt DESC).
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  /// Full list: WHERE userId = ? ORDER BY createdAt DESC.
+  @@index([userId, createdAt(sort: Desc)])
+  /// Keyset pagination: WHERE userId = ? ORDER BY createdAt DESC, id DESC (id breaks ties).
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("user_notifications")
+}
+
+model SystemMetrics {
+  id        String   @id @default(uuid())
+  timestamp DateTime @default(now())
+  metric    String
+  value     Float
+  labels    Json?
+
+  @@index([timestamp, metric])
+  @@index([metric])
+  @@map("system_metrics")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  action     String
+  resource   String
+  resourceId String?
+  details    Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model JobQueue {
+  id          String    @id @default(uuid())
+  name        String
+  status      JobStatus @default(PENDING)
+  payload     Json?
+  result      Json?
+  startedAt   DateTime?
+  completedAt DateTime?
+  failedAt    DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([name])
+  @@index([createdAt])
+  @@map("job_queue")
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  name            String           @unique
+  description     String?
+  resource        String
+  action          String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  userPermissions UserPermission[]
+
+  @@unique([resource, action])
+  @@index([resource])
+  @@map("permissions")
+}
+
+model UserPermission {
+  id           String     @id @default(uuid())
+  userId       String
+  permissionId String
+  granted      Boolean    @default(true)
+  expiresAt    DateTime?
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+  @@map("user_permissions")
+}
+
+model TeamInvitation {
+  id          String           @id @default(uuid())
+  teamId      String
+  email       String
+  role        TeamMemberRole   @default(MEMBER)
+  token       String           @unique
+  expiresAt   DateTime
+  status      InvitationStatus @default(PENDING)
+  invitedById String
+  acceptedAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  invitedBy   User             @relation("InvitedBy", fields: [invitedById], references: [id])
+  acceptedBy  User?            @relation(fields: [email], references: [email])
+
+  @@index([token])
+  @@index([email])
+  @@index([teamId])
+  @@map("team_invitations")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum TeamMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum NewsSourceType {
+  NVD
+  RSS
+  API
+  SCRAPER
+  WEBHOOK
+  GITHUB
+  NPM
+  OSINT
+  CISA_KEV
+  SOCIAL
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum NotificationChannel {
+  EMAIL
+  SLACK
+  WEBHOOK
+  SMS
+  IN_APP
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+  BOUNCED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  CANCELLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Supply-chain check (ADR-0023): detect compromised and vulnerable dependency versions from a CI lockfile.
+// Advisories are mirrored from OSV and matched locally, so a project's dependency list never leaves Ceviora.
+// All tables below are new; nothing existing changes.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// A repository (or any unit with one lockfile) checked from CI. Owned by a team; team roles decide who manages it.
+model SupplyChainProject {
+  id               String               @id @default(uuid())
+  teamId           String
+  name             String               @db.VarChar(255)
+  slug             String               @db.VarChar(100)
+  createdById      String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  deletedAt        DateTime?
+  team             Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy        User?                @relation("SupplyChainProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  tokens           ProjectToken[]
+  sets             ComponentSet[]
+  snapshots        DependencySnapshot[]
+  heads            ProjectRefHead[]
+  findings         ProjectFinding[]
+  workflowFindings WorkflowFinding[]
+  /// Set when the project is fed by the GitHub App (ADR-0026). One project has one entry: such a project gets no CI token.
+  githubRepository GithubRepository?
+
+  @@unique([teamId, slug])
+  @@index([teamId])
+  @@map("supply_chain_projects")
+}
+
+/// CI credential for one project. Only the SHA-256 of the secret is stored; `prefix` finds the row and the hash is
+/// compared in constant time. Scope is limited to submitting a snapshot and reading its verdict.
+model ProjectToken {
+  id          String               @id @default(uuid())
+  projectId   String
+  name        String               @db.VarChar(100)
+  prefix      String               @unique @db.VarChar(32)
+  tokenHash   String               @db.VarChar(64)
+  scopes      String[]
+  expiresAt   DateTime
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  createdAt   DateTime             @default(now())
+  project     SupplyChainProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User?                @relation("ProjectTokenCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  snapshots   DependencySnapshot[]
+
+  @@index([projectId])
+  @@map("project_tokens")
+}
+
+/// A resolved dependency set, shared by every snapshot of the project that submitted the same components (`digest`).
+/// Never shared across projects.
+model ComponentSet {
+  id             String               @id @default(uuid())
+  projectId      String
+  digest         String               @db.VarChar(64)
+  componentCount Int
+  createdAt      DateTime             @default(now())
+  project        SupplyChainProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  components     SetComponent[]
+  snapshots      DependencySnapshot[]
+  anchoredHeads  ProjectRefHead[]
+
+  @@unique([projectId, digest])
+  @@map("component_sets")
+}
+
+/// One package version of a component set (public registry packages only; private, git and tarball sources are not sent).
+model SetComponent {
+  componentSetId String
+  ecosystem      String       @db.VarChar(64)
+  name           String       @db.VarChar(512)
+  version        String       @db.VarChar(256)
+  direct         Boolean      @default(false)
+  dev            Boolean      @default(false)
+  /// The names of the direct dependencies this package comes from, at most 3 (ADR-0033). Read with `originState`.
+  origins        String[]     @default([]) @db.VarChar(512)
+  /// 0: not recorded (always for a direct package), 1: `origins` is all of them, 2: there are more, or some of them
+  /// are not sent (ADR-0033).
+  originState    Int          @default(0) @db.SmallInt
+  componentSet   ComponentSet @relation(fields: [componentSetId], references: [id], onDelete: Cascade)
+
+  @@id([componentSetId, ecosystem, name, version])
+  @@index([ecosystem, name, version])
+  // "Does this set say which packages are direct": without it a set that does not is read as a whole (ADR-0033)
+  @@index([componentSetId], where: raw("direct"), map: "set_components_direct")
+  @@map("set_components")
+}
+
+/// One submission from CI: which set a ref had, from which credential, matched against which sync.
+model DependencySnapshot {
+  id                 String             @id @default(uuid())
+  projectId          String
+  componentSetId     String
+  ref                String             @db.VarChar(255)
+  commitSha          String?            @db.VarChar(64)
+  lockfileKind       String             @db.VarChar(32)
+  submittedByTokenId String?
+  /// The identity behind the submission: the CI identity once OIDC is used (repository / workflow), or
+  /// "github-app:<githubInstallationId>:<githubRepositoryId>" (GitHub's numeric ids) for the GitHub App; null for
+  /// token submissions.
+  submitterSubject   String?            @db.VarChar(255)
+  osvSyncId          String?
+  createdAt          DateTime           @default(now())
+  project            SupplyChainProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  componentSet       ComponentSet       @relation(fields: [componentSetId], references: [id], onDelete: Cascade)
+  submittedByToken   ProjectToken?      @relation(fields: [submittedByTokenId], references: [id], onDelete: SetNull)
+  osvSync            OsvSyncRun?        @relation(fields: [osvSyncId], references: [id], onDelete: SetNull)
+  heads              ProjectRefHead[]
+
+  @@index([projectId, ref, createdAt])
+  @@index([componentSetId])
+  @@map("dependency_snapshots")
+}
+
+/// The current snapshot of each ref: exactly one row per (project, ref), switched with a single upsert. Re-matching
+/// after a sync reads the sets of these heads (and only those seen recently, see `lastSeenAt`).
+model ProjectRefHead {
+  projectId   String
+  ref         String             @db.VarChar(255)
+  snapshotId  String
+  lastSeenAt  DateTime           @default(now())
+  /// SEC-1b (ADR-0023 section 5, "The anchor of a ref"): the baseline of the "components-dropped" detection for this
+  /// ref, compared by package name. Written by the head's upsert in check-service, always together with `anchorAt` and
+  /// only when the head moves: a new ref is anchored to its first set (also for the GitHub App); a token submission
+  /// whose notification to everyone is decided in its transaction moves it to that submission's set (before the
+  /// delivery, which may still fail: ADR-0023 section 5, known limit 1); a suppressed detection or a retry of failed
+  /// targets does not; the App never moves an existing anchor. Null for rows from before J2 (both columns), or when
+  /// ON DELETE SET NULL removed the anchor set: the next token submission then compares with the oldest set the ref
+  /// still has from before that submission (never with the submission itself) in the same transaction, and stores that
+  /// set as the anchor, unless that submission's notification goes to everyone (whichever comparison made the drop),
+  /// which moves the anchor to the submission's set as above. Nullable, not backfilled. SetNull, not Restrict:
+  /// retention deletes unused component sets and must never be blocked by an anchor; its `setDeletable` keeps the
+  /// anchored sets, so SetNull is only the safety net.
+  anchorSetId String?
+  /// When the ref had the anchor set: the `now` of the submission that set it (a new ref's first submission, or the
+  /// token submission whose notification to everyone moved it), or, when a lost anchor (or a head from before J2) is
+  /// anchored again without a notification to everyone, the `createdAt` of the oldest snapshot it was anchored to.
+  /// `anchorSetId IS NULL AND anchorAt IS NOT NULL` means "the anchor was lost" (its set was deleted): counted
+  /// (`ceviora_supply_chain_anchor_lost_total`, warn log) and anchored again, not read as "no anchor".
+  anchorAt    DateTime?
+  project     SupplyChainProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  snapshot    DependencySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  anchorSet   ComponentSet?      @relation(fields: [anchorSetId], references: [id], onDelete: SetNull)
+
+  @@id([projectId, ref])
+  @@index([snapshotId])
+  @@index([anchorSetId])
+  @@index([lastSeenAt])
+  @@map("project_ref_heads")
+}
+
+/// A project that uses an affected package version. Unique per (project, advisory, package version), so re-matching
+/// after every sync never notifies twice. Advisories are never deleted (OSV withdraws them), hence Restrict.
+model ProjectFinding {
+  id               String                 @id @default(uuid())
+  projectId        String
+  advisoryId       String                 @db.VarChar(64)
+  ecosystem        String                 @db.VarChar(64)
+  name             String                 @db.VarChar(512)
+  version          String                 @db.VarChar(256)
+  isMalicious      Boolean                @default(false)
+  /// The advisory's severity rank (`OsvAdvisory.severity`) copied when the row is written, so that the inbox orders
+  /// versions by severity without reading the advisory per row (ADR-0023 section 5). NULL when unknown or malicious.
+  /// Follows the advisory at the next write of the row (match or re-match). Only orders the inbox: the `--fail-on`
+  /// decision and notifications read `OsvAdvisory.severity`. Filled for older rows by `supply-chain:rollout severity`.
+  severity         Int?                   @db.SmallInt
+  firstSeenAt      DateTime               @default(now())
+  /// When the current open period started. Reset when a resolved finding comes back (firstSeenAt stays the first time).
+  /// Existing rows are backfilled from firstSeenAt (see ADR-0023 section 5 and the rollout note of the PR).
+  openedAt         DateTime               @default(now())
+  notifiedAt       DateTime?
+  resolvedAt       DateTime?
+  /// A team member confirmed the response to a malicious version: the version left the lockfiles (resolvedAt) and the
+  /// secrets of the environments that installed it were revoked. Only a malicious, resolved finding can be acknowledged.
+  /// The inbox lists resolvedAt IS NULL, or malicious and acknowledgedAt IS NULL. Cleared when the finding opens again,
+  /// and when its advisory becomes malicious.
+  acknowledgedAt   DateTime?
+  acknowledgedById String?
+  project          SupplyChainProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  advisory         OsvAdvisory            @relation(fields: [advisoryId], references: [id], onDelete: Restrict)
+  acknowledgedBy   User?                  @relation("ProjectFindingAcknowledgedBy", fields: [acknowledgedById], references: [id], onDelete: SetNull)
+  periods          ProjectFindingPeriod[]
+
+  @@unique([projectId, advisoryId, ecosystem, name, version])
+  @@index([advisoryId])
+  @@index([projectId, resolvedAt])
+  /// Sweep of findings that still need a notification: WHERE notifiedAt IS NULL AND resolvedAt IS NULL.
+  @@index([notifiedAt, resolvedAt])
+  @@index([acknowledgedById])
+  /// The inbox reads the malicious findings not yet acknowledged (open or resolved) per project.
+  @@index([projectId, isMalicious, acknowledgedAt])
+  /// Open findings only, in unique key order: the keyset reads of the re-match (ADR-0023 §5). Production builds it first with CREATE INDEX CONCURRENTLY (docs/docker.md).
+  @@index([projectId, advisoryId, ecosystem, name, version], where: raw("\"resolvedAt\" IS NULL"), map: "project_findings_open_key")
+  @@map("project_findings")
+}
+
+/// A closed period of a finding: the time between one opening and its resolution, kept when the finding opens again and
+/// the row of `project_findings` is overwritten (ADR-0023 section 5, which says which periods are kept and since when).
+/// One row per kept period, copied at that moment. It does not change afterwards, except that `acknowledgedById` becomes
+/// NULL when the link to the person is removed (the user's row is deleted, by hand, or by a retention period). Only
+/// times, the malicious flag and the person who confirmed are kept: no name, email, IP address or advisory text (the
+/// history reads those from the finding and the user at read time).
+model ProjectFindingPeriod {
+  id               String         @id @default(uuid())
+  findingId        String
+  /// A copy of `project_findings.projectId`, only so that the history of one project is one index range
+  /// (`projectId`, `resolvedAt`) without a join. It has no foreign key on purpose: the row is removed through
+  /// `findingId` (Cascade, when the rows of the finding or the project are deleted from the database), so a second key
+  /// would only add a lock and a check per insert. The database does not check that it matches the finding: a writer
+  /// copies both from the same row of `project_findings`, and a reader joins on both.
+  projectId        String
+  isMalicious      Boolean
+  openedAt         DateTime
+  resolvedAt       DateTime
+  /// Same meaning as `project_findings.acknowledgedAt` for this period.
+  acknowledgedAt   DateTime?
+  /// NULL when nobody confirmed it (then `acknowledgedAt` is NULL too), and when the link to the person was removed.
+  acknowledgedById String?
+  finding          ProjectFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  acknowledgedBy   User?          @relation("ProjectFindingPeriodAcknowledgedBy", fields: [acknowledgedById], references: [id], onDelete: SetNull)
+
+  /// A finding opens at most once at the same instant: the writer can retry without a second row.
+  @@unique([findingId, openedAt])
+  /// The history of a project, newest resolution first.
+  @@index([projectId, resolvedAt])
+  @@index([acknowledgedById])
+  @@map("project_finding_periods")
+}
+
+/// One run of the OSV mirror job. The verdict's `dataSyncedAt` is the `startedAt` of the latest successful run of the
+/// ecosystem. Every run compares the whole index, so there is no watermark.
+model OsvSyncRun {
+  id            String               @id @default(uuid())
+  ecosystem     String               @db.VarChar(64)
+  status        String               @db.VarChar(16)
+  startedAt     DateTime             @default(now())
+  finishedAt    DateTime?
+  advisoryCount Int                  @default(0)
+  skippedCount  Int                  @default(0)
+  error         String?              @db.VarChar(1000)
+  /// Set when the re-match job that follows the run has finished. The sweep picks up runs where this is NULL.
+  rematchedAt   DateTime?
+  snapshots     DependencySnapshot[]
+
+  @@index([ecosystem, status, finishedAt])
+  @@map("osv_sync_runs")
+}
+
+/// An OSV record mirrored locally (https://ossf.github.io/osv-schema/). `MAL-` records are malicious packages.
+/// Updated in place (upsert); its ranges and versions are replaced in the same transaction.
+model OsvAdvisory {
+  id             String                 @id @db.VarChar(64)
+  modified       DateTime
+  published      DateTime?
+  withdrawn      DateTime?
+  isMalicious    Boolean                @default(false)
+  aliases        String[]
+  summary        String?
+  raw            Json
+  syncedAt       DateTime               @default(now())
+  /// The severity of a vulnerable advisory, as a rank: 4 Critical, 3 High, 2 Moderate, 1 Low; NULL when unknown (no
+  /// usable label or CVSS vector, or not computed yet). Computed from `raw` when the record is stored (ADR-0023
+  /// section 5, `app/lib/supply-chain/cvss`); older rows are filled by `supply-chain:rollout severity`.
+  /// Never set for a malicious advisory: a malicious version is never ranked by severity.
+  severity       Int?                   @db.SmallInt
+  /// Where `severity` came from: `ghsa` (the GHSA label of `database_specific.severity`) or `cvss` (derived from the
+  /// CVSS base score). NULL with `severity`.
+  severitySource String?                @db.VarChar(8)
+  /// The CVSS vectors of the record with the base score Ceviora computed, one per CVSS version:
+  /// `[{ "version": "3.1", "vector": "CVSS:3.1/...", "baseScore": 7.5 }]`. Scores of different versions are not compared.
+  /// A computed row always holds an array (`[]` with no vector); SQL NULL only means not computed yet.
+  cvss           Json?
+  ranges         OsvAffectedRange[]
+  versions       OsvAffectedVersion[]
+  findings       ProjectFinding[]
+  ecosystems     OsvAdvisoryEcosystem[]
+
+  /// Re-match reads the advisories changed by a run: WHERE syncedAt >= <run startedAt>. syncedAt is the startedAt of the
+  /// run that last stored the record (set by the sync job, not by the database clock).
+  @@index([syncedAt])
+  /// The inbox reads "is this advisory withdrawn" as a set: the ids of `WHERE withdrawn IS NOT NULL` are collected
+  /// from this index once per branch of the statement, twice per statement (team-findings.ts `eligibleSql`) instead of one primary key probe per finding row.
+  @@index([withdrawn, id])
+  @@map("osv_advisories")
+}
+
+/// Which ecosystems an advisory is served under (ADR-0032). One OSV record can be listed in more than one ecosystem
+/// bucket (54 ids are shared by npm and PyPI), so "which ids does the npm sync hold" cannot be a column of
+/// osv_advisories. `ecosystem` is the internal lowercase key (`npm`, `pypi`); `modified` is the `modified` of the copy
+/// the sync stored for that ecosystem. The OSV sync (`app/lib/supply-chain/osv-sync.ts`) writes and reads it, and
+/// `resync --ecosystem` (`app/lib/supply-chain/rollout.ts`) makes one ecosystem pending again through it.
+/// The primary key leads with `ecosystem`: the sync reads all `(advisoryId, modified)` of one ecosystem, and the count
+/// of one ecosystem is a prefix range of the same index. The `advisoryId` index serves the foreign key cascade only;
+/// there is no delete-by-advisory path.
+model OsvAdvisoryEcosystem {
+  ecosystem  String      @db.VarChar(64)
+  advisoryId String      @db.VarChar(64)
+  modified   DateTime
+  advisory   OsvAdvisory @relation(fields: [advisoryId], references: [id], onDelete: Cascade)
+
+  @@id([ecosystem, advisoryId])
+  @@index([advisoryId])
+  @@map("osv_advisory_ecosystems")
+}
+
+/// One introduced/fixed (or introduced/last_affected) pair of `affected[].ranges[].events`. Each ecosystem matches one
+/// range type (SEMVER for npm, ECOSYSTEM for PyPI: `readsRangeType` in `app/lib/supply-chain/ecosystems/index.ts`).
+/// The other types of an entry with a package of the ecosystem (such as GIT) are kept as written, so a new ecosystem
+/// needs no schema change; an entry without a package (how OSV writes most GIT ranges) is not stored.
+model OsvAffectedRange {
+  id           String      @id @default(uuid())
+  advisoryId   String      @db.VarChar(64)
+  ecosystem    String      @db.VarChar(64)
+  name         String      @db.VarChar(512)
+  rangeType    String      @db.VarChar(16)
+  introduced   String      @db.VarChar(256)
+  fixed        String?     @db.VarChar(256)
+  lastAffected String?     @db.VarChar(256)
+  advisory     OsvAdvisory @relation(fields: [advisoryId], references: [id], onDelete: Cascade)
+
+  @@index([ecosystem, name])
+  @@index([advisoryId])
+  @@map("osv_affected_ranges")
+}
+
+/// An explicitly listed affected version from `affected[].versions` (how most `MAL-` records name the bad releases).
+/// The primary key leads with the package so the match is an index-only scan.
+model OsvAffectedVersion {
+  ecosystem  String      @db.VarChar(64)
+  name       String      @db.VarChar(512)
+  version    String      @db.VarChar(256)
+  advisoryId String      @db.VarChar(64)
+  advisory   OsvAdvisory @relation(fields: [advisoryId], references: [id], onDelete: Cascade)
+
+  @@id([ecosystem, name, version, advisoryId])
+  @@index([advisoryId])
+  @@map("osv_affected_versions")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// SaaS vendor incident notices (ADR-0024).
+// Every string below comes from a third party (a feed, a news article, a person). Display it as plain text only
+// (escape it; never render it as HTML or Markdown) and keep the column limits: they are also the input limits.
+// ---------------------------------------------------------------------------------------------------------------------
+
+enum VendorIncidentSourceKind {
+  vendor_official
+  news
+  manual
+
+  @@map("vendor_incident_source_kind")
+}
+
+enum VendorIncidentConfidence {
+  confirmed
+  suspected
+
+  @@map("vendor_incident_confidence")
+}
+
+/// The curated catalogue of SaaS vendors, shared by all teams (written by operators, never by a team).
+model SaasVendor {
+  id              String                       @id @default(uuid())
+  slug            String                       @unique @db.VarChar(64)
+  displayName     String                       @db.VarChar(120)
+  /// Names used to recognise the vendor in news titles. Each item up to 120 characters (checked by the writer).
+  aliases         String[]
+  /// Domains of the vendor. Each item up to 253 characters (checked by the writer).
+  domains         String[]
+  /// Fixed RSS / Atom feed URLs (https only): [{ "url": "...", "kind": "rss" | "atom" }].
+  sources         Json                         @default("[]")
+  /// How to revoke or rotate the credentials given to the vendor: steps shown to the team as plain text.
+  revokePlaybook  Json                         @default("[]")
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+  teams           TeamVendor[]
+  incidents       VendorIncident[]
+  repositoryHints GithubRepositoryVendorHint[]
+  dismissals      TeamVendorDismissal[]
+
+  @@map("saas_vendors")
+}
+
+/// Which vendors a team uses. Soft deleted so the notice history stays readable.
+model TeamVendor {
+  id        String     @id @default(uuid())
+  teamId    String
+  vendorId  String
+  addedById String?
+  createdAt DateTime   @default(now())
+  deletedAt DateTime?
+  team      Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  vendor    SaasVendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  addedBy   User?      @relation("TeamVendorAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, vendorId])
+  @@index([vendorId])
+  @@index([addedById])
+  @@map("team_vendors")
+}
+
+/// A breach / incident of a vendor. Unique per (vendor, sourceKey) so a feed read twice stores it once.
+model VendorIncident {
+  id          String                   @id @default(uuid())
+  vendorId    String
+  sourceKind  VendorIncidentSourceKind
+  /// Stable id of the item in its source (feed guid, news id, or a manual id). Never used as a URL.
+  sourceKey   String                   @db.VarChar(255)
+  /// Link to the original item. Checked to be http(s) on write; show it as a link only after that check.
+  sourceUrl   String                   @db.VarChar(2048)
+  newsId      String?
+  title       String                   @db.VarChar(300)
+  publishedAt DateTime
+  confidence  VendorIncidentConfidence
+  createdAt   DateTime                 @default(now())
+  vendor      SaasVendor               @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  news        SecurityNews?            @relation(fields: [newsId], references: [id], onDelete: SetNull)
+  notices     TeamIncidentNotice[]
+
+  @@unique([vendorId, sourceKey])
+  @@index([vendorId, publishedAt(sort: Desc)])
+  @@index([newsId])
+  @@map("vendor_incidents")
+}
+
+/// Delivery and response state of one incident for one team.
+model TeamIncidentNotice {
+  id               String         @id @default(uuid())
+  teamId           String
+  incidentId       String
+  notifiedAt       DateTime?
+  acknowledgedAt   DateTime?
+  acknowledgedById String?
+  createdAt        DateTime       @default(now())
+  team             Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  incident         VendorIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  acknowledgedBy   User?          @relation("TeamIncidentNoticeAcknowledgedBy", fields: [acknowledgedById], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, incidentId])
+  @@index([incidentId])
+  @@index([teamId, acknowledgedAt])
+  @@index([acknowledgedById])
+  @@map("team_incident_notices")
+}
+
+/// A GitHub App installation bound to a team (ADR-0026 §2). Bound only when Ceviora's one-time state, a GitHub user who
+/// may bind it (the account itself, or an admin of the organization) and the team's OWNER / ADMIN all agree. The state
+/// is derived from the timestamps: removed when removedAt is set, suspended when suspendedAt is set, active otherwise.
+/// Rows of a removed installation are deleted 30 days after removedAt.
+model GithubInstallation {
+  id                          String             @id @default(uuid())
+  /// GitHub's numeric installation id.
+  githubInstallationId        BigInt             @unique
+  teamId                      String
+  /// The account the App is installed on (GitHub's numeric id and login; "User" or "Organization").
+  githubAccountId             BigInt
+  accountLogin                String             @db.VarChar(39)
+  accountType                 String             @db.VarChar(16)
+  /// "all" or "selected", as GitHub reports it.
+  repositorySelection         String             @db.VarChar(16)
+  /// The permissions GitHub granted, as reported, limited to known keys. For display and diagnosis only; never used
+  /// to authorize anything (each installation token is narrowed explicitly).
+  permissions                 Json
+  boundById                   String?
+  /// The GitHub user whose right to bind was checked (the account itself, or an organization admin). Cleared when
+  /// the Ceviora user is deleted.
+  boundGithubUserId           BigInt?
+  /// The mark that the worker checks the installation with GitHub and reads its repository list again. Set by the web
+  /// process on binding (and rebinding), on a webhook about the installation (installation_repositories, and
+  /// installation unsuspend / suspend / deleted: hints only, the web never sets suspendedAt or removedAt) and on a team
+  /// OWNER / ADMIN's request (POST /api/github/installations/:id/sync, only while no mark is set), and by the worker in
+  /// the daily mark and when the daily check finds a suspended installation active again. The sync worker asks GitHub
+  /// what the installation is now: if it is removed or suspended it records that and clears the mark, otherwise it
+  /// lists the repositories, creates their rows and clears it (only while the mark is still the one it picked up). A
+  /// failure leaves the mark set.
+  repositoriesSyncRequestedAt DateTime?
+  suspendedAt                 DateTime?
+  removedAt                   DateTime?
+  /// The workflow check of stage 2 (ADR-0028) is on for this installation since this time; null is off. An
+  /// installation bound under the stage 1 wording stays off until a team OWNER / ADMIN turns it on (who did is in
+  /// audit_logs). Turning it off deletes the findings and hints of its repositories.
+  workflowScanEnabledAt       DateTime?
+  createdAt                   DateTime           @default(now())
+  updatedAt                   DateTime           @updatedAt
+  team                        Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  boundBy                     User?              @relation("GithubInstallationBoundBy", fields: [boundById], references: [id], onDelete: SetNull)
+  repositories                GithubRepository[]
+
+  @@index([teamId])
+  @@index([boundById])
+  @@index([repositoriesSyncRequestedAt])
+  @@index([removedAt])
+  @@map("github_installations")
+}
+
+/// A repository of an installation that Ceviora syncs. The lockfile text is never stored: only its blob sha and the
+/// normalized components in the supply-chain tables (submitterSubject = "github-app:<githubInstallationId>:
+/// <githubRepositoryId>", GitHub's numeric ids). A reinstall gets new rows; a project moves only within one team.
+model GithubRepository {
+  id                         String                       @id @default(uuid())
+  installationId             String
+  /// GitHub's numeric repository id (stable across renames and transfers). Unique per installation, not globally:
+  /// after a reinstall or a transfer the same repository can belong to another installation (and another team).
+  githubRepositoryId         BigInt
+  fullName                   String                       @db.VarChar(140)
+  private                    Boolean
+  defaultBranch              String                       @db.VarChar(255)
+  /// The team can turn a repository off without uninstalling.
+  enabled                    Boolean                      @default(true)
+  projectId                  String?                      @unique
+  /// Set by a push webhook (a hint). The worker clears it only if it still holds the value it picked up. The daily
+  /// reconcile is the source of truth.
+  syncRequestedAt            DateTime?
+  requestedSha               String?                      @db.VarChar(64)
+  lastSyncedSha              String?                      @db.VarChar(64)
+  /// Blob sha of the lockfile last read, to skip an unchanged lockfile.
+  lastLockfileSha            String?                      @db.VarChar(64)
+  /// Blob sha of the lockfile the stored dependency hints were made from (ADR-0028 section 4). Written with the hints,
+  /// only by a run whose workflow part was on. While the part is off lastLockfileSha moves on and this does not, so the
+  /// two skips of the lockfile's parse (same head, same lockfile) need it to equal the current sha. Null (a row an older
+  /// code wrote, or hints not made yet) never matches: the lockfile is parsed.
+  lastHintLockfileSha        String?                      @db.VarChar(64)
+  /// The head the workflow part last ran on (written by every run of the part, an unchanged one too, not while the part
+  /// is off). The same-head skip needs it to equal lastSyncedSha: while the part is off lastSyncedSha moves on, and
+  /// `.github` may have changed with it. Null never matches.
+  lastWorkflowSeenSha        String?                      @db.VarChar(64)
+  /// The last attempt; whether it succeeded is syncStatus.
+  lastSyncedAt               DateTime?
+  /// pending | ok | no-lockfile | unsupported-lockfile | too-large | not-found | forbidden | error. The values live in
+  /// one module (as const + Zod) in the sync worker; this comment points there.
+  syncStatus                 String                       @default("pending") @db.VarChar(32)
+  /// The workflow check of stage 2 (ADR-0028 section 4), kept apart from the lockfile's syncStatus: a repository
+  /// without a lockfile still has workflows. pending | ok | no-workflows | partial | unsupported | error. The values
+  /// live in WORKFLOW_SCAN_STATUS of app/lib/github-app/sync-status.ts (as const + Zod).
+  workflowScanStatus         String                       @default("pending") @db.VarChar(32)
+  /// sha256 of every input of the rules: the `.github` tree sha, the root action's blob sha, whether a root
+  /// .yarnrc.yml exists, and `private`. Written only by a complete check (ok / no-workflows); the same value with the
+  /// same workflowScanVersion skips the fetch and the check.
+  workflowInputSha           String?                      @db.VarChar(64)
+  /// WORKFLOW_RULES_VERSION + '/' + HINTS_VERSION of the last complete check. A different value checks again even
+  /// when the head did not move.
+  workflowScanVersion        String?                      @db.VarChar(64)
+  /// The commit the line numbers of the open findings come from (links to GitHub use it).
+  lastWorkflowScanSha        String?                      @db.VarChar(64)
+  /// The input sha (as workflowInputSha) of the last incomplete check (partial / unsupported / error) that was not cut by
+  /// time or by a transient failure (those keep the mark and clear this). The time (workflowIncompleteAt) switches the skip
+  /// on: it is written at once for a cause the input decides (a limit, a file over its cap, a response that cannot be
+  /// read) and on the second incomplete run in a row with the same input and version for any other cause. While
+  /// workflowScanStatus is still incomplete, with the same workflowIncompleteVersion and within 20 hours from
+  /// workflowIncompleteAt, the next push or daily run skips the fetch. Null after a complete check, a run that read
+  /// nothing before the time ran out, when the check is switched off (WORKFLOW_COLUMNS_RESET) and when the visibility
+  /// changes. Read and written by the stage 2 sync (ADR-0028 section 4).
+  workflowIncompleteInputSha String?                      @db.VarChar(64)
+  /// WORKFLOW_RULES_VERSION + '/' + HINTS_VERSION of that incomplete check.
+  workflowIncompleteVersion  String?                      @db.VarChar(64)
+  /// When that incomplete check actually fetched (a skipped run does not move it); null after the first run of a cause the input does not decide.
+  workflowIncompleteAt       DateTime?
+  lastWorkflowScanAt         DateTime?
+  /// The root lockfile the last sync read (its file name, e.g. pnpm-lock.yaml). Null: nothing was read, or a row an
+  /// older code wrote (ADR-0026 section 11). A later writer's same-head / same-lockfile skip must not match a null here
+  /// (like lastHintLockfileSha). Read only through app/lib/github-app/sync-detail.ts.
+  checkedLockfile            String?                      @db.VarChar(64)
+  /// Known lockfile names in the root that were not matched (e.g. Cargo.lock beside pnpm-lock.yaml). Default empty. A
+  /// reader drops any element that is not in the known name table.
+  uncheckedLockfiles         String[]                     @default([]) @db.VarChar(64)
+  /// Reasons a sync read less than it could have, a set (closed): ecosystem-off (the ecosystem of an unmatched
+  /// lockfile is not synced; syncStatus stays ok when another lockfile was matched, else unsupported-lockfile),
+  /// ecosystem-mismatch (the lockfile is of another ecosystem than the project's; ok or unsupported-lockfile likewise),
+  /// match-limited (the matching stopped at a limit; syncStatus ok). The three columns are written together, replacing
+  /// all three, only by a sync whose result is ok, no-lockfile or unsupported-lockfile (the reasons are read only for
+  /// ok and unsupported-lockfile): the reasons of the environment are recomputed by every such sync (and by the
+  /// same-head skip when they would differ), match-limited is cleared by the next sync that checks again, and the other
+  /// results (error, too-large, a failure) leave the columns as they were. Data staleness is not stored: it is derived when read from the freshness per ecosystem (osv-status.ts).
+  /// syncStatus has no new value. A reader maps an unknown element to 'unknown'.
+  syncDetails                String[]                     @default([]) @db.VarChar(32)
+  createdAt                  DateTime                     @default(now())
+  updatedAt                  DateTime                     @updatedAt
+  installation               GithubInstallation           @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  project                    SupplyChainProject?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  vendorHints                GithubRepositoryVendorHint[]
+
+  @@unique([installationId, githubRepositoryId])
+  @@index([githubRepositoryId])
+  @@index([syncRequestedAt])
+  @@index([lastSyncedAt])
+  @@map("github_repositories")
+}
+
+/// A finding of the workflow check (ADR-0028). Only the rule id, the place and the key are kept: the CLI's details
+/// (expressions, env and secret names) and the file content never reach the database. The text of a rule comes from
+/// the rule id. Closed (resolvedAt) per file: only by a check that read and parsed that file, or whose untruncated
+/// `.github` listing no longer has it.
+model WorkflowFinding {
+  id          String             @id @default(uuid())
+  projectId   String
+  /// findingKey(rule, file, job, step) of cli/lib/findings.mjs (at most 200 characters, no secret name).
+  key         String             @db.VarChar(200)
+  rule        String             @db.VarChar(64)
+  /// low | medium | high | critical: SEVERITIES of cli/lib/workflow-rules.mjs as a Zod enum on write (not the one of
+  /// cli/lib/findings.mjs, not the Prisma Severity enum).
+  severity    String             @db.VarChar(16)
+  /// Path from the repository root, e.g. `.github/workflows/ci.yml`. A longer path is not read (the check is partial).
+  path        String             @db.VarChar(512)
+  /// The job id when it has GitHub's form (^[A-Za-z_][A-Za-z0-9_-]{0,99}$); null otherwise (the key keeps identity).
+  job         String?            @db.VarChar(100)
+  /// The index of the step in the job (never its free text name).
+  step        Int?
+  line        Int?
+  /// `owner/repo[/path]@ref` of an unpinned action, only when it matches the strict form of ADR-0028 section 3 (no
+  /// expression, no docker://, no userinfo). Null otherwise and for every other rule.
+  subject     String?            @db.VarChar(512)
+  firstSeenAt DateTime           @default(now())
+  /// When the current open period started; reset when a resolved finding comes back.
+  openedAt    DateTime           @default(now())
+  lastSeenAt  DateTime           @default(now())
+  resolvedAt  DateTime?
+  /// Found by the first complete check of the repository or by the first check after workflowScanVersion changed: shown
+  /// on the project screen only. False for later findings and for one that opens again; the inbox shows those.
+  baseline    Boolean            @default(false)
+  project     SupplyChainProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, key])
+  /// The project screen and the inbox (high / critical, open) read per project.
+  @@index([projectId, resolvedAt, severity])
+  @@map("workflow_findings")
+}
+
+/// What a repository suggests about a vendor (ADR-0028 section 5): direct dependency names, root file names, action
+/// owners. One row per (repository, vendor), deleted with the repository. A team sees a candidate from these rows of
+/// its enabled repositories, minus the vendors it already uses and the ones it dismissed.
+model GithubRepositoryVendorHint {
+  id                String           @id @default(uuid())
+  repositoryId      String
+  vendorId          String
+  /// [{ kind: 'dependency' | 'file' | 'action', value, weak? }], at most 20 entries (strict Zod on write and read).
+  evidence          Json             @default("[]")
+  /// Moves only when a new entry is added to the set (not when one is removed, the same set is written again, or the
+  /// row is recreated by a reinstall, which carries the old value), so a dismissal holds until something new is found.
+  evidenceChangedAt DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  repository        GithubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  vendor            SaasVendor       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, vendorId])
+  @@index([vendorId])
+  @@map("github_repository_vendor_hints")
+}
+
+/// A team chose not to add a suggested vendor (or removed it from team_vendors). Hides the candidate while
+/// max(evidenceChangedAt) of its hints is not after seenEvidenceAt. Who dismissed is in audit_logs, not here.
+model TeamVendorDismissal {
+  id             String     @id @default(uuid())
+  teamId         String
+  vendorId       String
+  dismissedAt    DateTime   @default(now())
+  /// max(evidenceChangedAt) shown on the screen when dismissed (checked not to be later than the current value).
+  /// Comparing against it, not dismissedAt, keeps a hint the user did not see from being hidden.
+  seenEvidenceAt DateTime?
+  team           Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  vendor         SaasVendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, vendorId])
+  @@index([vendorId])
+  @@map("team_vendor_dismissals")
+}
+
+/// The one-time state of an install started from Ceviora (bound to a team and a user, 10 minutes). Consumed once by a
+/// conditional update, then kept only until it expires; the worker's daily job deletes expired rows.
+model GithubInstallState {
+  id        String    @id @default(uuid())
+  /// sha256 of the random state sent to GitHub (the state itself is not stored).
+  stateHash String    @unique @db.VarChar(64)
+  teamId    String
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  team      Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([teamId])
+  @@index([userId])
+  @@map("github_install_states")
+}

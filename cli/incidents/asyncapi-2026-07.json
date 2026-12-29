@@ -1,0 +1,96 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "asyncapi-2026-07",
+  "title": "@asyncapi packages compromise (July 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-07-14T06:00:00Z",
+    "end": "2026-07-15T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@asyncapi/generator-components@0.7.1",
+      "@asyncapi/generator-helpers@1.1.1",
+      "@asyncapi/generator@3.3.1",
+      "@asyncapi/specs@6.11.2",
+      "@asyncapi/specs@6.11.2-alpha.1"
+    ]
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Take @asyncapi/generator 3.3.0, generator-helpers 1.1.0, generator-components 0.7.0 and specs 6.11.1, or later releases, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Look for a file named sync.js in a NodeJS directory under ~/.local/share (Linux), ~/Library/Application Support (macOS) or %LOCALAPPDATA% (Windows)."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.asyncapi.com/blog/miasma-supply-chain-attck",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/asyncapi/generator/issues/2184",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2025-190636",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2025-190643",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2025-190656",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2025-190657",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the registry gives 07:10:42 UTC on July 14, 2026 for the first version, and the project says that they were removed by 11:18 UTC. The rest of the day is a margin for mirrors and caches.",
+    "The malicious code runs when a package is imported, not when it is installed. A run that only installed it may not have run the code; the card lists it all the same.",
+    "The same OSV records also list versions of November 2025. They belong to another incident and are not part of this definition.",
+    "variants.readsRunnerMemory is false because the project says that the payload has minimal direct association with the Miasma family, although OSV names Miasma, and no source says that it reads the memory of the runner. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false: the OSV records speak of a wipe for the versions of November 2025, not for these.",
+    "variants.selfPropagating is false: the OSV records speak of a worm for the versions of November 2025, not for these."
+  ],
+  "advisories": [
+    "MAL-2025-190636",
+    "MAL-2025-190643",
+    "MAL-2025-190656",
+    "MAL-2025-190657"
+  ]
+}

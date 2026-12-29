@@ -1,0 +1,180 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "squawk-2026-05",
+  "title": "@squawk packages compromise (May 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-05-11T22:00:00Z",
+    "end": "2026-05-14T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@squawk/airport-data@0.7.4",
+      "@squawk/airport-data@0.7.5",
+      "@squawk/airport-data@0.7.6",
+      "@squawk/airport-data@0.7.7",
+      "@squawk/airport-data@0.7.8",
+      "@squawk/airports@0.6.2",
+      "@squawk/airports@0.6.3",
+      "@squawk/airports@0.6.4",
+      "@squawk/airports@0.6.5",
+      "@squawk/airports@0.6.6",
+      "@squawk/airspace-data@0.5.3",
+      "@squawk/airspace-data@0.5.4",
+      "@squawk/airspace-data@0.5.5",
+      "@squawk/airspace-data@0.5.6",
+      "@squawk/airspace-data@0.5.7",
+      "@squawk/airspace@0.8.1",
+      "@squawk/airspace@0.8.2",
+      "@squawk/airspace@0.8.3",
+      "@squawk/airspace@0.8.4",
+      "@squawk/airspace@0.8.5",
+      "@squawk/airway-data@0.5.4",
+      "@squawk/airway-data@0.5.5",
+      "@squawk/airway-data@0.5.6",
+      "@squawk/airway-data@0.5.7",
+      "@squawk/airway-data@0.5.8",
+      "@squawk/airways@0.4.2",
+      "@squawk/airways@0.4.3",
+      "@squawk/airways@0.4.4",
+      "@squawk/airways@0.4.5",
+      "@squawk/airways@0.4.6",
+      "@squawk/fix-data@0.6.4",
+      "@squawk/fix-data@0.6.5",
+      "@squawk/fix-data@0.6.6",
+      "@squawk/fix-data@0.6.7",
+      "@squawk/fix-data@0.6.8",
+      "@squawk/fixes@0.3.2",
+      "@squawk/fixes@0.3.3",
+      "@squawk/fixes@0.3.4",
+      "@squawk/fixes@0.3.5",
+      "@squawk/fixes@0.3.6",
+      "@squawk/flight-math@0.5.4",
+      "@squawk/flight-math@0.5.5",
+      "@squawk/flight-math@0.5.6",
+      "@squawk/flight-math@0.5.7",
+      "@squawk/flight-math@0.5.8",
+      "@squawk/flightplan@0.5.2",
+      "@squawk/flightplan@0.5.3",
+      "@squawk/flightplan@0.5.4",
+      "@squawk/flightplan@0.5.5",
+      "@squawk/flightplan@0.5.6",
+      "@squawk/geo@0.4.4",
+      "@squawk/geo@0.4.5",
+      "@squawk/geo@0.4.6",
+      "@squawk/geo@0.4.7",
+      "@squawk/geo@0.4.8",
+      "@squawk/icao-registry-data@0.8.4",
+      "@squawk/icao-registry-data@0.8.5",
+      "@squawk/icao-registry-data@0.8.6",
+      "@squawk/icao-registry-data@0.8.7",
+      "@squawk/icao-registry-data@0.8.8",
+      "@squawk/icao-registry@0.5.2",
+      "@squawk/icao-registry@0.5.3",
+      "@squawk/icao-registry@0.5.4",
+      "@squawk/icao-registry@0.5.5",
+      "@squawk/icao-registry@0.5.6",
+      "@squawk/mcp@0.9.1",
+      "@squawk/mcp@0.9.2",
+      "@squawk/mcp@0.9.3",
+      "@squawk/mcp@0.9.4",
+      "@squawk/mcp@0.9.5",
+      "@squawk/navaid-data@0.6.4",
+      "@squawk/navaid-data@0.6.5",
+      "@squawk/navaid-data@0.6.6",
+      "@squawk/navaid-data@0.6.7",
+      "@squawk/navaid-data@0.6.8",
+      "@squawk/navaids@0.4.2",
+      "@squawk/navaids@0.4.3",
+      "@squawk/navaids@0.4.4",
+      "@squawk/navaids@0.4.5",
+      "@squawk/navaids@0.4.6",
+      "@squawk/notams@0.3.10",
+      "@squawk/notams@0.3.6",
+      "@squawk/notams@0.3.7",
+      "@squawk/notams@0.3.8",
+      "@squawk/notams@0.3.9",
+      "@squawk/procedure-data@0.7.3",
+      "@squawk/procedure-data@0.7.4",
+      "@squawk/procedure-data@0.7.5",
+      "@squawk/procedure-data@0.7.6",
+      "@squawk/procedure-data@0.7.7",
+      "@squawk/procedures@0.5.2",
+      "@squawk/procedures@0.5.3",
+      "@squawk/procedures@0.5.4",
+      "@squawk/procedures@0.5.5",
+      "@squawk/procedures@0.5.6",
+      "@squawk/types@0.8.1",
+      "@squawk/types@0.8.2",
+      "@squawk/types@0.8.3",
+      "@squawk/types@0.8.4",
+      "@squawk/types@0.8.5",
+      "@squawk/units@0.4.3",
+      "@squawk/units@0.4.4",
+      "@squawk/units@0.4.5",
+      "@squawk/units@0.4.6",
+      "@squawk/units@0.4.7",
+      "@squawk/weather@0.5.10",
+      "@squawk/weather@0.5.6",
+      "@squawk/weather@0.5.7",
+      "@squawk/weather@0.5.8",
+      "@squawk/weather@0.5.9"
+    ],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Take a later release of the affected packages, or the last one from before the period, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/neilcochran/squawk/pull/248",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/neilcochran/squawk/pull/296",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3448",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: the owner gives the removed versions of 15 packages; OSV and the registry show 22.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "variants.readsRunnerMemory is true as a precaution: OSV places this compromise in a family of worms whose payload read the memory of the runner in other incidents (tanstack-2026-05). No source says it for this one.",
+    "variants.wiper is false because no source used here reports a wipe."
+  ],
+  "advisories": ["MAL-2026-3448"]
+}

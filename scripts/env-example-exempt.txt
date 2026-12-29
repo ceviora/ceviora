@@ -1,0 +1,9 @@
+# Names that tests/unit/config/env-example-readers.test.ts lets through although a check would fail.
+# One entry per line: <NAME><TAB><reason>. Blank lines and # comments are ignored. An entry that no check needs any more
+# fails the test, so this list cannot rot.
+METRICS_SCRAPE_TOKEN_FILE	read as the name plus _FILE in app/api/_lib/auth/metrics-auth.ts, so the name never appears whole in the code
+METRICS_SCRAPE_TOKEN_PREVIOUS_FILE	read as the name plus _FILE in app/api/_lib/auth/metrics-auth.ts, so the name never appears whole in the code
+NEXT_PUBLIC_APP_URL	read before APP_URL (lib/config/app-url.ts) and inlined into the client bundle at build time; docker-compose.yml passes APP_URL, which gives the same origin at run time
+DEV_AUTH_BYPASS	development only: it must never reach a production container, so docker-compose.yml deliberately does not pass it
+EMAIL_DEV_TRANSPORT	development only (sends mail to an external test service); docker-compose.yml deliberately does not pass it
+VENDOR_INCIDENT_FETCH_ENABLED	deliberately not passed: the feed fetch stays off until each vendor's terms are checked (see the comment in docker-compose.yml) (tracked in the private repository, 2027-01-31)

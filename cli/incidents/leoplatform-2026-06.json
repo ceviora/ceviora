@@ -1,0 +1,86 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "leoplatform-2026-06",
+  "title": "LeoPlatform packages compromise (June 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-06-24T23:00:00Z",
+    "end": "2026-06-28T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "leo-auth@4.0.6",
+      "leo-aws@2.0.4",
+      "leo-cache@1.0.2",
+      "leo-cdk-lib@0.0.2",
+      "leo-cli@3.0.3",
+      "leo-config@1.1.1",
+      "leo-connector-elasticsearch@2.0.6",
+      "leo-connector-mongo@3.0.8",
+      "leo-connector-mysql@3.0.3",
+      "leo-connector-oracle@2.0.1",
+      "leo-connector-redshift@3.0.6",
+      "leo-cron@2.0.2",
+      "leo-logger@1.0.8",
+      "leo-sdk@6.0.19",
+      "leo-streams@2.0.1",
+      "rstreams-metrics@2.0.2",
+      "rstreams-shard-util@1.0.1",
+      "serverless-convention@2.0.4",
+      "serverless-leo@3.0.14",
+      "solo-nav@1.0.1"
+    ],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Take a later release of the affected packages, or the last one from before the period, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-6430",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://registry.npmjs.org/leo-sdk",
+      "retrievedAt": "2026-12-29"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: no statement of the owner was found. The list is what OSV lists as malicious, compared with the versions that are gone from the registry.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "variants.readsRunnerMemory is true as a precaution: OSV calls the malware Miasma, which Red Hat also calls Mini Shai-Hulud (redhat-cloud-services-2026-06). Payloads of that family read the memory of the runner in other incidents (tanstack-2026-05). No source says it for this one.",
+    "variants.wiper is false because no source used here reports a wipe."
+  ],
+  "advisories": ["MAL-2026-6430"]
+}

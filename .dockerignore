@@ -1,0 +1,76 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Next.js build output
+.next
+out
+
+# Testing
+coverage
+.nyc_output
+playwright-report
+test-results
+
+# Environment files and secrets, at any depth (a pattern without **/ matches only at the root of the context)
+**/.env
+**/.env.*
+.env
+.env.*
+!.env.example
+**/secrets.*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.dump
+e2e/.auth
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Security scan results
+*-audit*.json
+trivy-*.json
+security-*.md
+
+# Git
+.git
+.gitignore
+
+# Documentation
+docs
+*.md
+!README.md
+# Copied into the runtime image (Dockerfile)
+!THIRD_PARTY_NOTICES.md
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Scripts (except healthcheck)
+scripts/*.sh
+!scripts/healthcheck.js
+
+# Misc
+.dev-db-seeded
+*.pid
+
+# Secret files (config/metrics-scrape-secret and the like) never go into the build context
+**/*-secret*

@@ -1,0 +1,83 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "openapi-react-query-codegen-2026-08",
+  "title": "@7nohe/openapi-react-query-codegen compromise (August 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-08-28T20:00:00Z",
+    "end": "2026-08-30T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@7nohe/openapi-react-query-codegen@0.0.0-365d4eb738d3146583431948d3ba6e27a32556be",
+      "@7nohe/openapi-react-query-codegen@0.0.0-ec7876d6c917dad516ba69bbfafc948b834bf0ab",
+      "@7nohe/openapi-react-query-codegen@0.5.4",
+      "@7nohe/openapi-react-query-codegen@0.5.5",
+      "@7nohe/openapi-react-query-codegen@1.6.3",
+      "@7nohe/openapi-react-query-codegen@1.6.4",
+      "@7nohe/openapi-react-query-codegen@2.2.1",
+      "@7nohe/openapi-react-query-codegen@2.2.2",
+      "@7nohe/openapi-react-query-codegen@3.0.3",
+      "@7nohe/openapi-react-query-codegen@3.0.4"
+    ]
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Pin @7nohe/openapi-react-query-codegen to 3.0.2 and reinstall from a clean lockfile."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/7nohe/openapi-react-query-codegen/security/advisories/GHSA-9pvf-vcx3-x239",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/advisories/GHSA-rg27-qr39-ch6w",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-15494",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://registry.npmjs.org/@7nohe/openapi-react-query-codegen",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the registry gives 20:00:43 UTC on August 28, 2026 for the first version. The maintainers restored the latest tag at about 22:51 UTC; when the versions were removed is not published, and the rest is a margin assumed by this definition.",
+    "variants.selfPropagating is false: the maintainers say that payloads of this kind are known to spread, not that this one did.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source reports a wipe."
+  ],
+  "advisories": ["GHSA-9pvf-vcx3-x239", "GHSA-rg27-qr39-ch6w", "MAL-2026-15494"]
+}

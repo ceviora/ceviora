@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # (25 minutes on a 2-core runner)
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ceviora
+          POSTGRES_PASSWORD: ci-postgres
+          POSTGRES_DB: ceviora_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ceviora -d ceviora_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      REDIS_URL: redis://127.0.0.1:6379
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+
+    steps:
+      # Actions are pinned to a commit SHA (the comment names the tag line). Update them deliberately, e.g. with Dependabot.
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      # The pnpm version comes from the "packageManager" field of package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate the Prisma client
+        run: pnpm db:generate
+
+      - name: Create the application role and the schema
+        run: |
+          # init-db.sql creates the ceviora_app role (the password is generated for this run).
+          APP_PW="$(openssl rand -hex 16)"
+          echo "::add-mask::$APP_PW"
+          CEVIORA_APP_DB_PASSWORD="$APP_PW" psql "postgresql://ceviora:ci-postgres@127.0.0.1:5432/ceviora_ci" \
+            -v ON_ERROR_STOP=1 -f config/postgres/init-db.sql
+          echo "DATABASE_URL=postgresql://ceviora_app:${APP_PW}@127.0.0.1:5432/ceviora_ci" >> "$GITHUB_ENV"
+          DATABASE_URL="postgresql://ceviora_app:${APP_PW}@127.0.0.1:5432/ceviora_ci" pnpm prisma db push
+
+      - name: Typecheck
+        run: pnpm typecheck && pnpm typecheck:server && pnpm typecheck:full
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests
+        # VITEST_DB_RESET names the one database the test run may truncate (tests/helpers/db-reset-guard.ts).
+        run: VITEST_DB_RESET=ceviora_ci pnpm exec vitest run
+
+      - name: Database and Redis integration tests
+        env:
+          BULLMQ_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: |
+          export SUPPLY_CHAIN_IT_DATABASE_URL="$DATABASE_URL" USER_NOTIFICATION_IT_DATABASE_URL="$DATABASE_URL" \
+            TRANSACTION_IT_DATABASE_URL="$DATABASE_URL" VENDOR_IT_DATABASE_URL="$DATABASE_URL"
+          # Some tests assume that Redis cannot be reached: run them against a closed port, then run the Redis ones.
+          REDIS_URL=redis://127.0.0.1:1 pnpm exec vitest run --no-file-parallelism --exclude '**/*.redis.test.ts' \
+            tests/integration/news tests/integration/supply-chain tests/integration/notifications \
+            tests/integration/vendors tests/integration/audit tests/integration/auth
+          SUPPLY_CHAIN_IT_REDIS_URL="$REDIS_URL" pnpm exec vitest run --no-file-parallelism \
+            tests/integration/supply-chain/suspicious-notify.redis.test.ts
+
+      - name: Build
+        run: pnpm build

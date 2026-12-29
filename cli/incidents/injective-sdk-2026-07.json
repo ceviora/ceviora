@@ -1,0 +1,74 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "injective-sdk-2026-07",
+  "title": "@injectivelabs/sdk-ts 1.20.21 compromise (July 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-07-08T20:00:00Z",
+    "end": "2026-07-10T00:00:00Z"
+  },
+  "match": {
+    "npm": ["@injectivelabs/sdk-ts@1.20.21"],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Take @injectivelabs/sdk-ts 1.20.23 or later, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Move the funds of any wallet that was created or used with the affected version."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/InjectiveLabs/injective-ts/issues/697",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/advisories/GHSA-gh3v-q63w-chr5",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-10165",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: the maintainers deprecated \"the v1.20.21 packages\" without a list. Seventeen more @injectivelabs packages had this version and were removed; no source used here says that they are malicious.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "OSV says that the version sends the key of a wallet when one is created or used, not when it is installed.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source used here reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["GHSA-gh3v-q63w-chr5", "MAL-2026-10165"]
+}

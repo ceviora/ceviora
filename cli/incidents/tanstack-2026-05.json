@@ -1,0 +1,157 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "tanstack-2026-05",
+  "title": "@tanstack packages compromise (CVE-2026-45321, May 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-05-11T19:00:00Z",
+    "end": "2026-05-13T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@tanstack/arktype-adapter@1.166.12",
+      "@tanstack/arktype-adapter@1.166.15",
+      "@tanstack/eslint-plugin-router@1.161.12",
+      "@tanstack/eslint-plugin-router@1.161.9",
+      "@tanstack/eslint-plugin-start@0.0.4",
+      "@tanstack/eslint-plugin-start@0.0.7",
+      "@tanstack/history@1.161.12",
+      "@tanstack/history@1.161.9",
+      "@tanstack/nitro-v2-vite-plugin@1.154.12",
+      "@tanstack/nitro-v2-vite-plugin@1.154.15",
+      "@tanstack/react-router-devtools@1.166.16",
+      "@tanstack/react-router-devtools@1.166.19",
+      "@tanstack/react-router-ssr-query@1.166.15",
+      "@tanstack/react-router-ssr-query@1.166.18",
+      "@tanstack/react-router@1.169.5",
+      "@tanstack/react-router@1.169.8",
+      "@tanstack/react-start-client@1.166.51",
+      "@tanstack/react-start-client@1.166.54",
+      "@tanstack/react-start-rsc@0.0.47",
+      "@tanstack/react-start-rsc@0.0.50",
+      "@tanstack/react-start-server@1.166.55",
+      "@tanstack/react-start-server@1.166.58",
+      "@tanstack/react-start@1.167.68",
+      "@tanstack/react-start@1.167.71",
+      "@tanstack/router-cli@1.166.46",
+      "@tanstack/router-cli@1.166.49",
+      "@tanstack/router-core@1.169.5",
+      "@tanstack/router-core@1.169.8",
+      "@tanstack/router-devtools-core@1.167.6",
+      "@tanstack/router-devtools-core@1.167.9",
+      "@tanstack/router-devtools@1.166.16",
+      "@tanstack/router-devtools@1.166.19",
+      "@tanstack/router-generator@1.166.45",
+      "@tanstack/router-generator@1.166.48",
+      "@tanstack/router-plugin@1.167.38",
+      "@tanstack/router-plugin@1.167.41",
+      "@tanstack/router-ssr-query-core@1.168.3",
+      "@tanstack/router-ssr-query-core@1.168.6",
+      "@tanstack/router-utils@1.161.11",
+      "@tanstack/router-utils@1.161.14",
+      "@tanstack/router-vite-plugin@1.166.53",
+      "@tanstack/router-vite-plugin@1.166.56",
+      "@tanstack/solid-router-devtools@1.166.16",
+      "@tanstack/solid-router-devtools@1.166.19",
+      "@tanstack/solid-router-ssr-query@1.166.15",
+      "@tanstack/solid-router-ssr-query@1.166.18",
+      "@tanstack/solid-router@1.169.5",
+      "@tanstack/solid-router@1.169.8",
+      "@tanstack/solid-start-client@1.166.50",
+      "@tanstack/solid-start-client@1.166.53",
+      "@tanstack/solid-start-server@1.166.54",
+      "@tanstack/solid-start-server@1.166.57",
+      "@tanstack/solid-start@1.167.65",
+      "@tanstack/solid-start@1.167.68",
+      "@tanstack/start-client-core@1.168.5",
+      "@tanstack/start-client-core@1.168.8",
+      "@tanstack/start-fn-stubs@1.161.12",
+      "@tanstack/start-fn-stubs@1.161.9",
+      "@tanstack/start-plugin-core@1.169.23",
+      "@tanstack/start-plugin-core@1.169.26",
+      "@tanstack/start-server-core@1.167.33",
+      "@tanstack/start-server-core@1.167.36",
+      "@tanstack/start-static-server-functions@1.166.44",
+      "@tanstack/start-static-server-functions@1.166.47",
+      "@tanstack/start-storage-context@1.166.38",
+      "@tanstack/start-storage-context@1.166.41",
+      "@tanstack/valibot-adapter@1.166.12",
+      "@tanstack/valibot-adapter@1.166.15",
+      "@tanstack/virtual-file-routes@1.161.10",
+      "@tanstack/virtual-file-routes@1.161.13",
+      "@tanstack/vue-router-devtools@1.166.16",
+      "@tanstack/vue-router-devtools@1.166.19",
+      "@tanstack/vue-router-ssr-query@1.166.15",
+      "@tanstack/vue-router-ssr-query@1.166.18",
+      "@tanstack/vue-router@1.169.5",
+      "@tanstack/vue-router@1.169.8",
+      "@tanstack/vue-start-client@1.166.46",
+      "@tanstack/vue-start-client@1.166.49",
+      "@tanstack/vue-start-server@1.166.50",
+      "@tanstack/vue-start-server@1.166.53",
+      "@tanstack/vue-start@1.167.61",
+      "@tanstack/vue-start@1.167.64",
+      "@tanstack/zod-adapter@1.166.12",
+      "@tanstack/zod-adapter@1.166.15"
+    ]
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Upgrade every @tanstack package the card lists to the patched version in the advisory, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "If you publish npm packages, check them for versions you did not publish: the malware republishes the packages its victim maintains."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/advisories/GHSA-g7cv-rxg3-hmpx",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://tanstack.com/blog/npm-supply-chain-compromise-postmortem",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3460",
+      "retrievedAt": "2026-12-29"
+    }
+  ],
+  "unverified": [
+    "period: the versions were published from 19:20 to 19:26 UTC on May 11, 2026 and removed by 23:55 UTC. The next day is a margin for mirrors and caches.",
+    "variants.readsRunnerMemory: the advisory says that the payload reuses the memory-reading technique of the tj-actions incident, but does not list the memory among what was read.",
+    "Packages of other owners that the malware went on to compromise are not part of this definition.",
+    "variants.wiper is false because no source reports a wipe.",
+    "OSV (MAL-2026-3460) places these versions in the Mini Shai-Hulud worm; the advisory and the postmortem of TanStack do not use that name."
+  ],
+  "advisories": ["GHSA-g7cv-rxg3-hmpx", "CVE-2026-45321", "MAL-2026-3460"]
+}

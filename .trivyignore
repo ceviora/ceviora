@@ -1,0 +1,9 @@
+# Trivy ignore file for Ceviora (CVE IDs, one per line).
+# See: https://aquasecurity.github.io/trivy/latest/docs/configuration/filtering/
+#
+# Empty on purpose: `trivy fs` and `trivy image` report no HIGH / CRITICAL vulnerabilities without ignores
+# (the local CI gate skips node_modules, app/lib/detection/__fixtures__ and app.backup.*).
+#
+# Add an entry only for a confirmed false positive or an accepted risk, with the reason, the tracked issue and an
+# expiry, e.g.:
+#   CVE-2099-0000 exp:2026-12-31  # false positive: <reason> (a link to the issue that tracks it)

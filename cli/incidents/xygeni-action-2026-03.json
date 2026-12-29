@@ -1,0 +1,67 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "xygeni-action-2026-03",
+  "title": "xygeni/xygeni-action v5 tag compromise (CVE-2026-31976, March 2026)",
+  "kind": "action",
+  "drill": false,
+  "period": {
+    "start": "2026-03-03T00:00:00Z",
+    "end": "2026-03-11T00:00:00Z"
+  },
+  "match": {
+    "action": {
+      "repo": "xygeni/xygeni-action",
+      "maliciousShas": ["4bf1d4e19ad81a3e8d4063755ae0f482dd3baf12"],
+      "refs": ["v5"],
+      "mutableRefsAffected": false
+    }
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new runs of the workflows the card lists until the action is pinned or removed."
+    },
+    {
+      "text": "Pin xygeni/xygeni-action to the commit of v6.4.0 (13c6ed2797df7d85749864e2cbcf09c893f43b23), or remove it, in every workflow the card lists."
+    },
+    {
+      "text": "Search the network logs of self-hosted runners for 91.214.78.178."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/xygeni/xygeni-action/security/advisories/GHSA-f8q5-h5qh-33mh",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/xygeni/xygeni-action/issues/54",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the advisory says approximately March 3 to 10, 2026. The maintainers do not know when the tag was moved.",
+    "variants.readsRunnerMemory: the malicious step ran any command its server sent, for up to 180 seconds. That it read the memory of the runner is an assumption: it could.",
+    "The advisory says that the v5 tag was removed. On 2026-12-28 a v5 tag existed again, on the commit of v5.38.1, so only runs in the period are suspicious.",
+    "variants.wiper is false because no source reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["GHSA-f8q5-h5qh-33mh", "CVE-2026-31976"]
+}

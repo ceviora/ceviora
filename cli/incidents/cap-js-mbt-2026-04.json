@@ -1,0 +1,96 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "cap-js-mbt-2026-04",
+  "title": "SAP @cap-js packages and mbt compromise (CVE-2026-46421, April 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-04-29T09:00:00Z",
+    "end": "2026-05-08T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@cap-js/db-service@2.10.1",
+      "@cap-js/postgres@2.2.2",
+      "@cap-js/sqlite@2.2.2",
+      "mbt@1.2.48"
+    ]
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Upgrade to @cap-js/sqlite 2.4.0, @cap-js/postgres 2.3.0, @cap-js/db-service 2.11.0 and mbt 1.2.49 or later, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/advisories/GHSA-pvw4-cvr4-97p8",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/cap-js/cds-dbs/issues/1588",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/SAP/cloud-mta-build-tool/issues/1224",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3176",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3177",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3178",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3179",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.npm: the maintainers name these four versions and the registry shows no other for the @cap-js scope, but the advisory does not say that the list is complete.",
+    "period.end: when the @cap-js versions were removed is not published. They could still be downloaded on April 30, 2026 and were gone by May 7.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source reports a wipe."
+  ],
+  "advisories": [
+    "GHSA-pvw4-cvr4-97p8",
+    "CVE-2026-46421",
+    "MAL-2026-3176",
+    "MAL-2026-3177",
+    "MAL-2026-3178",
+    "MAL-2026-3179"
+  ]
+}

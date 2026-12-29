@@ -1,0 +1,70 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "node-ipc-2026-05",
+  "title": "node-ipc compromise (May 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-05-14T14:00:00Z",
+    "end": "2026-05-17T00:00:00Z"
+  },
+  "match": {
+    "npm": ["node-ipc@12.0.1", "node-ipc@9.1.6", "node-ipc@9.2.3"],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Take node-ipc 12.0.0, which the maintainer calls the latest good release, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/RIAEvangelist/node-ipc/issues/15",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/advisories/GHSA-pvh2-rg5g-69v7",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-3744",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: the maintainer confirms a takeover, but does not list the versions; these are the ones OSV lists.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false: the wipe OSV describes seems to be that of 2022.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["GHSA-pvh2-rg5g-69v7", "MAL-2026-3744"]
+}

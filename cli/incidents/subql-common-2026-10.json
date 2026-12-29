@@ -1,0 +1,71 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "subql-common-2026-10",
+  "title": "@subql/common 5.8.3 compromise (October 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-10-05T11:00:00Z",
+    "end": "2026-10-07T00:00:00Z"
+  },
+  "match": {
+    "npm": ["@subql/common@5.8.3"],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Go back to @subql/common 5.8.2, or take a release from after the period, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/subquery/subql/issues/3047",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/advisories/GHSA-9333-3c4x-x3h5",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-17571",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: the maintainers say that a compromised token was removed, without naming the versions; this is the one OSV lists.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "Version 5.8.3-onf-rt1, published the same day with the tag redteam, may be a test. The maintainers have not said, and it is not part of this definition.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source used here reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["GHSA-9333-3c4x-x3h5", "MAL-2026-17571"]
+}

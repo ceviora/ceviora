@@ -1,0 +1,98 @@
+services:
+  # PostgreSQL 16 (no extension is needed; the pgvector image is kept so that existing volumes keep their collation)
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ceviora-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ceviora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (a random value in .env)}
+      POSTGRES_DB: ${POSTGRES_DB:-ceviora_dev}
+      # Read by config/postgres/init-db.sql on the first start of an empty volume (creates the ceviora_app role).
+      # Empty = the role is not created. An existing volume is moved with scripts/dev-db-migrate-role.sh (dev only).
+      CEVIORA_APP_DB_PASSWORD: ${CEVIORA_APP_DB_PASSWORD:-}
+    ports:
+      # Loopback only (the host app and psql reach it through localhost)
+      - '127.0.0.1:35433:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/postgres/init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-ceviora}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for BullMQ and Caching (Master)
+  redis:
+    image: redis:7-alpine
+    container_name: ceviora-redis
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:36379:6379'
+    volumes:
+      - redis_data:/data
+      - ./config/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    # The password is not in config/redis.conf (it is tracked): it comes from REDIS_PASSWORD in .env. REDISCLI_AUTH
+    # lets the healthcheck (and docker exec redis-cli) authenticate without the value on a command line.
+    command: redis-server /usr/local/etc/redis/redis.conf --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli --raw ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Next.js application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: ceviora-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://ceviora_app:${CEVIORA_APP_DB_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-ceviora_dev}?schema=public
+      REDIS_URL: redis://redis:6379
+      # lib/config/redis.config.ts uses it when REDIS_URL carries no password
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-in-production}
+    ports:
+      # Loopback by default, as in docker-compose.yml: Docker's published ports do not pass through ufw, and the dev
+      # server shows stack traces
+      - '${APP_PUBLISH_ADDRESS:-127.0.0.1}:33000:33000'
+    volumes:
+      - ./app:/app/app
+      - ./components:/app/components
+      - ./contexts:/app/contexts
+      - ./lib:/app/lib
+      - ./types:/app/types
+      - ./public:/app/public
+      - ./prisma:/app/prisma
+      - ./proxy.ts:/app/proxy.ts
+      - ./next.config.mjs:/app/next.config.mjs
+      - ./tailwind.config.ts:/app/tailwind.config.ts
+      - ./tsconfig.json:/app/tsconfig.json
+      - ./package.json:/app/package.json
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml
+      # Exclude node_modules to prevent conflicts
+      - /app/node_modules
+      - /app/.next
+    stdin_open: true
+    tty: true
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  default:
+    name: ceviora-network

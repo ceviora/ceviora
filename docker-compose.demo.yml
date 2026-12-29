@@ -1,0 +1,193 @@
+# The demo stack of `./ceviora demo`: the real application with invented data, to look at in one command.
+# It is kept apart from every other stack on purpose: the project name, the volume, the network and the image names below
+# are its own, it reads no `.env` (the script passes --env-file with the secrets it generated, outside this checkout),
+# and only the app port is published, on loopback. Every job that fetches or sends something is off, and there is no
+# worker. Do not use it for real data: the passwords are created for a demo, and the demo user is on screen.
+#
+# Everything it creates carries the label io.github.ceviora.demo=1 (containers, volume, network, images). `./ceviora demo --stop` and
+# `--reset` act only on what has that label, and refuse a volume or container of the same name that has not: a project that
+# happens to have this name (a directory called ceviora-demo, for instance) is not touched.
+#
+# Use the script, not this file by hand: it builds the images, waits for each step, loads the sample data, and writes the
+# loopback port into a second file (`--port`).
+name: ceviora-demo
+
+services:
+  postgres:
+    labels:
+      io.github.ceviora.demo: '1'
+    image: pgvector/pgvector:pg16
+    restart: 'no' # the demo does not come back by itself after a restart of the computer
+    environment:
+      POSTGRES_USER: ceviora_demo_admin
+      POSTGRES_PASSWORD: ${CEVIORA_DEMO_POSTGRES_PASSWORD:?run ./ceviora demo}
+      POSTGRES_DB: ceviora_demo
+      CEVIORA_APP_DB_PASSWORD: ${CEVIORA_DEMO_APP_DB_PASSWORD:?run ./ceviora demo}
+      CEVIORA_MIGRATE_DB_PASSWORD: ${CEVIORA_DEMO_MIGRATE_DB_PASSWORD:?run ./ceviora demo}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/postgres/init-db-prod.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U ceviora_demo_admin -d ceviora_demo',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    labels:
+      io.github.ceviora.demo: '1'
+    image: redis:7-alpine
+    restart: 'no' # the demo does not come back by itself after a restart of the computer
+    command:
+      - redis-server
+      - --save
+      - ''
+      - --appendonly
+      - 'no'
+      - --requirepass
+      - '${CEVIORA_DEMO_REDIS_PASSWORD:?run ./ceviora demo}'
+    # The image declares /data as a volume: without this, every start would leave an unnamed volume behind on the computer.
+    # The demo keeps nothing in Redis.
+    tmpfs:
+      - /data
+    environment:
+      REDISCLI_AUTH: ${CEVIORA_DEMO_REDIS_PASSWORD:?run ./ceviora demo}
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli --raw ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # One-off: `prisma db push` as the owner role (the same image as production's `migrate`)
+  migrate:
+    labels:
+      io.github.ceviora.demo: '1'
+    profiles: ['setup']
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrate
+      labels:
+        io.github.ceviora.demo: '1'
+    image: ceviora-demo-migrate:local
+    pull_policy: never
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://ceviora_migrate:${CEVIORA_DEMO_MIGRATE_DB_PASSWORD:?run ./ceviora demo}@postgres:5432/ceviora_demo?schema=public
+
+  # One-off: loads the sample data (scripts/demo/seed-demo.ts). It refuses to run unless this variable is set AND the database
+  # is named ceviora_demo AND the database is empty or already holds the demo. It is the `tools` target, never in the app image.
+  seed:
+    labels:
+      io.github.ceviora.demo: '1'
+    profiles: ['setup']
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+      labels:
+        io.github.ceviora.demo: '1'
+    image: ceviora-demo-tools:local
+    pull_policy: never
+    restart: 'no'
+    entrypoint: ['node_modules/.bin/tsx', 'scripts/demo/seed-demo.ts']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      CEVIORA_DEMO_SEED: 'load-the-demo-data'
+      CEVIORA_DEMO_LOCALE: ${CEVIORA_DEMO_LOCALE:-en}
+      CEVIORA_DEMO_PASSWORD: ${CEVIORA_DEMO_PASSWORD:?run ./ceviora demo}
+      DATABASE_URL: postgresql://ceviora_app:${CEVIORA_DEMO_APP_DB_PASSWORD:?run ./ceviora demo}@postgres:5432/ceviora_demo?schema=public
+
+  app:
+    labels:
+      io.github.ceviora.demo: '1'
+    build:
+      context: .
+      dockerfile: Dockerfile
+      labels:
+        io.github.ceviora.demo: '1'
+    image: ceviora-demo-runtime:local
+    pull_policy: never
+    restart: 'no' # the demo does not come back by itself after a restart of the computer
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://ceviora_app:${CEVIORA_DEMO_APP_DB_PASSWORD:?run ./ceviora demo}@postgres:5432/ceviora_demo?schema=public
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${CEVIORA_DEMO_REDIS_PASSWORD:?run ./ceviora demo}
+      JWT_SECRET: ${CEVIORA_DEMO_JWT_SECRET:?run ./ceviora demo}
+      JWT_REFRESH_SECRET: ${CEVIORA_DEMO_JWT_REFRESH_SECRET:?run ./ceviora demo}
+      # The browser opens the demo as http://localhost:<port>; login compares the Origin with this
+      APP_URL: ${CEVIORA_DEMO_APP_URL:?run ./ceviora demo}
+      TRUSTED_PROXY_HOPS: '0'
+      UNIFIED_RATE_LIMITING: 'true'
+      # The screens say "sample-data demo" where a production install warns that jobs are off (app/lib/demo-mode.ts).
+      # Only this file sets it; docker-compose.yml does not pass it.
+      CEVIORA_DEMO_MODE: 'sample-data-demo'
+      # The language of the first screen (a person's own choice, a cookie, wins)
+      CEVIORA_DEFAULT_LOCALE: ${CEVIORA_DEMO_LOCALE:-en}
+      # Nothing fetches and nothing sends: the job switches are off (and no worker runs); GITHUB_APP_SYNC_ENABLED is off and no App is configured
+      ENABLE_CRAWLER_WORKER: 'false'
+      ENABLE_SCHEDULER: 'false'
+      OSV_SYNC_ENABLED: 'false'
+      SUPPLY_CHAIN_TOKEN_ISSUE_ENABLED: 'false'
+      SUPPLY_CHAIN_RETENTION_ENABLED: 'false'
+      # Not jobs of this container: with no worker nothing runs. The app only reads these two to decide what the screens say
+      # (a project counts as "checked" only where the re-match is on; the workflow findings are shown only where the check is on)
+      SUPPLY_CHAIN_REMATCH_ENABLED: 'true'
+      # The sample sync is a few hours old by the time anyone looks, and nothing renews it: say "checked" for 30 days
+      SUPPLY_CHAIN_STALE_AFTER_MS: '2592000000'
+      SUPPLY_CHAIN_FINDING_NOTIFY_ENABLED: 'false'
+      VENDOR_INCIDENT_JOB_ENABLED: 'false'
+      EXTERNAL_NOTIFY_ENABLED: 'false'
+      GITHUB_APP_SYNC_ENABLED: 'false'
+      GITHUB_APP_WORKFLOW_SCAN_ENABLED: 'true'
+      AUDIT_LOG_RETENTION_ENABLED: 'false'
+      CONTACT_DATA_RETENTION_ENABLED: 'false'
+      SESSION_RETENTION_ENABLED: 'false'
+      USER_NOTIFICATION_RETENTION_ENABLED: 'false'
+      ENABLE_METRICS: 'false'
+      CRAWLER_METRICS_ENABLED: 'false'
+    ports:
+      # Loopback only. `./ceviora demo --port` replaces this line through a second file.
+      - '127.0.0.1:33000:33000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:33000/api/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+volumes:
+  postgres_data:
+    name: ceviora-demo_postgres_data
+    labels:
+      io.github.ceviora.demo: '1'
+
+networks:
+  default:
+    name: ceviora-demo-network
+    labels:
+      io.github.ceviora.demo: '1'

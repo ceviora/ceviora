@@ -1,0 +1,107 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "immobiliarelabs-backstage-2026-06",
+  "title": "@immobiliarelabs Backstage plugins compromise (June 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-06-26T15:00:00Z",
+    "end": "2026-07-28T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@immobiliarelabs/backstage-plugin-gitlab-backend@3.0.3",
+      "@immobiliarelabs/backstage-plugin-gitlab-backend@4.0.2",
+      "@immobiliarelabs/backstage-plugin-gitlab-backend@5.2.1",
+      "@immobiliarelabs/backstage-plugin-gitlab-backend@6.13.1",
+      "@immobiliarelabs/backstage-plugin-gitlab-backend@7.0.2",
+      "@immobiliarelabs/backstage-plugin-gitlab@1.0.1",
+      "@immobiliarelabs/backstage-plugin-gitlab@2.1.2",
+      "@immobiliarelabs/backstage-plugin-gitlab@3.0.3",
+      "@immobiliarelabs/backstage-plugin-gitlab@4.0.2",
+      "@immobiliarelabs/backstage-plugin-gitlab@5.2.1",
+      "@immobiliarelabs/backstage-plugin-gitlab@6.13.1",
+      "@immobiliarelabs/backstage-plugin-gitlab@7.0.2",
+      "@immobiliarelabs/backstage-plugin-ldap-auth-backend@1.1.3",
+      "@immobiliarelabs/backstage-plugin-ldap-auth-backend@2.0.5",
+      "@immobiliarelabs/backstage-plugin-ldap-auth-backend@3.0.2",
+      "@immobiliarelabs/backstage-plugin-ldap-auth-backend@4.3.2",
+      "@immobiliarelabs/backstage-plugin-ldap-auth-backend@5.2.1",
+      "@immobiliarelabs/backstage-plugin-ldap-auth@1.1.4",
+      "@immobiliarelabs/backstage-plugin-ldap-auth@2.0.5",
+      "@immobiliarelabs/backstage-plugin-ldap-auth@3.0.2",
+      "@immobiliarelabs/backstage-plugin-ldap-auth@4.3.2",
+      "@immobiliarelabs/backstage-plugin-ldap-auth@5.2.1"
+    ],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Take @immobiliarelabs/backstage-plugin-gitlab 7.0.3 or later, go back to backstage-plugin-gitlab-backend 7.0.1 and to backstage-plugin-ldap-auth and backstage-plugin-ldap-auth-backend 5.2.0, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/immobiliare/backstage-plugin-gitlab/issues/1052",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-6526",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-6527",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-6528",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-6529",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: the maintainers list the versions of one of the four packages; the others are the ones OSV lists.",
+    "period.end: the maintainers say that the last version was removed after about a month. The date is approximate.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source used here reports a wipe.",
+    "Seven more versions were published on June 26, 2026 between 18:05 and 18:32 UTC and are gone from the registry. They may be clean releases of the maintainers, and are not part of this definition.",
+    "The seven are backstage-plugin-gitlab-backend 3.0.4, 4.0.3, 5.2.2, 6.13.2 and 7.0.3, and backstage-plugin-ldap-auth and backstage-plugin-ldap-auth-backend 5.2.2."
+  ],
+  "advisories": [
+    "MAL-2026-6526",
+    "MAL-2026-6527",
+    "MAL-2026-6528",
+    "MAL-2026-6529"
+  ]
+}

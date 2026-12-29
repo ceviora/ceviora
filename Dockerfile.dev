@@ -1,0 +1,36 @@
+# Development Dockerfile with Security Updates
+FROM node:26.15.1-alpine3.24
+
+# Security hardening - update all packages
+RUN apk update && apk upgrade --no-cache
+
+# Install dependencies with security patches
+RUN apk add --no-cache libc6-compat && \
+    rm -rf /var/cache/apk/*
+
+# Install pnpm (Node.js 25+ no longer bundles corepack)
+RUN npm install -g pnpm@10.13.1 && npm cache clean --force
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json pnpm-lock.yaml ./
+
+# Install dependencies with clean cache
+# --ignore-scripts: postinstall (`prisma generate`) needs prisma/, which is copied below
+RUN pnpm install --frozen-lockfile --ignore-scripts
+
+# Copy application files
+COPY . .
+
+# Generate Prisma client
+RUN pnpm db:generate
+
+# Clear any build cache
+RUN rm -rf .next
+
+# Expose port
+EXPOSE 33000
+
+# Start development server with clean build
+CMD ["pnpm", "run", "dev"]

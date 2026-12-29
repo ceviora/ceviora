@@ -1,0 +1,67 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "tensorlake-2026-10",
+  "title": "tensorlake 0.5.144 compromise (October 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-10-08T01:00:00Z",
+    "end": "2026-10-09T00:00:00Z"
+  },
+  "match": {
+    "npm": ["tensorlake@0.5.144"]
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": true,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Do not revoke a GitHub token yet. Take the machine off the network, then stop and remove gh-token-monitor: it deletes the home directory when a GitHub token it stole stops working. Revoke the tokens from another machine after that."
+    },
+    {
+      "text": "Take tensorlake 0.5.143, or 0.5.145 or later, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/tensorlakeai/tensorlake/security/advisories/GHSA-8g63-53c9-65j2",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/tensorlakeai/tensorlake/issues/1014",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-17650",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the maintainers give 01:12 to 02:54 UTC on October 8, 2026. The rest of the day is a margin for mirrors and caches.",
+    "Six packages named tensorlake-native-* also have a version 0.5.144. The maintainers advise looking for them but do not call them malicious, and they are not part of this definition.",
+    "variants.readsRunnerMemory is true as a precaution: the maintainers place this compromise in the Mini Shai-Hulud campaign. Payloads of that family read the memory of the runner in other incidents (tanstack-2026-05). No source says it for this one."
+  ],
+  "advisories": ["GHSA-8g63-53c9-65j2", "MAL-2026-17650"]
+}

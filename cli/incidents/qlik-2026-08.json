@@ -1,0 +1,140 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "qlik-2026-08",
+  "title": "Qlik npm packages compromise (August 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-08-04T10:00:00Z",
+    "end": "2026-08-06T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@nebula.js/cli-build@7.1.2",
+      "@nebula.js/cli-sense@7.1.2",
+      "@nebula.js/cli-serve@7.1.2",
+      "@nebula.js/cli@7.1.2",
+      "@nebula.js/locale@0.6.2",
+      "@nebula.js/nucleus@0.5.1",
+      "@nebula.js/sn-action-button@2.3.1",
+      "@nebula.js/sn-animator@2.13.1",
+      "@nebula.js/sn-distributionplot@1.0.7",
+      "@nebula.js/sn-layout-container@4.4.1",
+      "@nebula.js/sn-line-chart@2.7.1",
+      "@nebula.js/sn-listbox@0.19.3",
+      "@nebula.js/sn-map@0.12.7",
+      "@nebula.js/sn-nav-menu@0.14.2",
+      "@nebula.js/sn-org-chart@1.7.1",
+      "@nebula.js/sn-shape@1.5.1",
+      "@nebula.js/sn-slider@0.20.1",
+      "@nebula.js/sn-tabbed-container@2.4.1",
+      "@nebula.js/snapshooter@0.6.1",
+      "@nebula.js/stardust@7.1.2",
+      "@nebula.js/test-utils@0.6.1",
+      "@nebula.js/theme@0.6.1",
+      "@qlik/api@2.14.2",
+      "@qlik/browserslist-config@3.0.2",
+      "@qlik/carbon-core@2.1.1",
+      "@qlik/carboncopy@1.1.6",
+      "@qlik/design-tokens@1.3.13",
+      "@qlik/dts-bundler@2.0.3",
+      "@qlik/embed-react@2.5.3",
+      "@qlik/embed-runtime@1.6.4",
+      "@qlik/embed-svelte@1.1.4",
+      "@qlik/embed-web-components@1.7.3",
+      "@qlik/eslint-config-base@0.1.1",
+      "@qlik/eslint-config-react@0.1.1",
+      "@qlik/eslint-config-svelte@0.1.1",
+      "@qlik/eslint-config-vue@0.1.1",
+      "@qlik/eslint-config@2.0.20",
+      "@qlik/nebula-table-utils@2.6.9",
+      "@qlik/oxfmt-config@0.1.6",
+      "@qlik/oxlint-config@0.7.2",
+      "@qlik/prettier-config@1.0.3",
+      "@qlik/react-native-simple-grid@1.5.5",
+      "@qlik/runtime-module-loader@1.5.1",
+      "@qlik/sdk@0.28.1",
+      "@qlik/sprout-design-docs@1.0.2",
+      "@qlik/sprout-gesture@0.0.13",
+      "@qlik/sprout-icons@0.12.3",
+      "@qlik/sprout-react-table@0.16.7",
+      "@qlik/sprout-react@6.45.3",
+      "@qlik/tsconfig@1.0.3",
+      "hamus.js@0.4.1",
+      "http-metrics-middleware@2.2.2",
+      "picasso-plugin-hammer@2.11.6",
+      "picasso-plugin-q@2.11.6",
+      "picasso.js@2.11.6",
+      "qlik-chart-modules@1.1.1",
+      "qlik-modifiers@0.10.1",
+      "qlik-object-conversion@0.17.2",
+      "sn-listbox@0.3.3"
+    ],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": true,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Do not revoke a GitHub token yet. Take the machine off the network, then stop and remove gh-token-monitor (look in ~/.local/bin, ~/.config, ~/.config/systemd/user and ~/Library/LaunchAgents): it runs a command of the attacker when a GitHub token it stole stops working. Revoke the tokens from another machine after that."
+    },
+    {
+      "text": "Take a later release of the affected packages, or the last one from before the period, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/qlik-oss/qlik-api-ts/issues/194",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/qlik-oss/nebula.js/issues/2219",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-11783",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-11584",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/jaredwray/cacheable/issues/1692",
+      "retrievedAt": "2026-12-29"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: Qlik published a statement with a list, which could not be read for this definition. These are the versions OSV lists; some packages without a scope were assigned to Qlik by their maintainers in the registry.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "OSV places these versions in the same campaign as those of keyv. The analysis in the issue jaredwray/cacheable#1692 describes gh-token-monitor and a part that reads the memory of the runner.",
+    "That analysis was written by a researcher of a security company. The maintainer of keyv answered in the issue with a report of the clean-up, and did not speak of these two parts.",
+    "variants.wiper is true as a precaution: what the command of the attacker does is not known.",
+    "gh-token-monitor stops by itself after 24 hours, so not finding it does not mean that a machine was not hit.",
+    "The statement of Qlik is linked in the issue qlik-oss/qlik-api-ts#194 below: compare your versions with it."
+  ],
+  "advisories": ["MAL-2026-11783", "MAL-2026-11584"]
+}

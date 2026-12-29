@@ -1,0 +1,110 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "keyv-cacheable-2026-08",
+  "title": "keyv and cacheable packages compromise (August 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-08-04T09:00:00Z",
+    "end": "2026-08-05T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "@cacheable/memory@2.2.1",
+      "@cacheable/net@2.1.1",
+      "@cacheable/node-cache@3.1.2",
+      "@cacheable/utils@2.5.1",
+      "@keyv/bigmap@6.0.0",
+      "@keyv/cloudflare-kv@6.0.0",
+      "@keyv/compress-brotli@6.0.0",
+      "@keyv/compress-gzip@6.0.0",
+      "@keyv/compress-lz4@6.0.0",
+      "@keyv/dynamo@6.0.0",
+      "@keyv/encrypt-node@6.0.0",
+      "@keyv/encrypt-web@6.0.0",
+      "@keyv/etcd@6.0.0",
+      "@keyv/memcache@6.0.0",
+      "@keyv/mongo@6.0.0",
+      "@keyv/mysql@6.0.0",
+      "@keyv/postgres@6.0.0",
+      "@keyv/redis@6.0.0",
+      "@keyv/serialize-msgpackr@6.0.0",
+      "@keyv/serialize-superjson@6.0.0",
+      "@keyv/sqlite@6.0.0",
+      "@keyv/test-suite@6.0.0",
+      "@keyv/valkey@6.0.0",
+      "cache-manager@7.2.10",
+      "cacheable-request@13.0.20",
+      "cacheable@2.5.1",
+      "ecto@5.0.1",
+      "file-entry-cache@11.1.6",
+      "flat-cache@6.1.24",
+      "keyv@6.0.0"
+    ],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": true,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Do not revoke a GitHub token yet. Take the machine off the network, then stop and remove gh-token-monitor (look in ~/.local/bin, ~/.config, ~/.config/systemd/user and ~/Library/LaunchAgents): it runs a command of the attacker when a GitHub token it stole stops working. Revoke the tokens from another machine after that."
+    },
+    {
+      "text": "Take the release from before the period (keyv 5.6.0) or a later one of each package, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://jaredwray.com/blog/keyv-and-cacheable-chaindrop-worm",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/jaredwray/cacheable/issues/1692",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-11524",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-11523",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-11558",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: the malware went on to compromise packages of many other owners. This list covers those of the maintainer of keyv only.",
+    "The maintainer says that several @keyv/* packages at 6.0.0 did not contain the hook that runs the malware, according to the published analysis; OSV lists them as malicious. They are in this list.",
+    "period: the first versions are from about 09:30 UTC on August 4, 2026, and the maintainer confirmed at 18:10 UTC that the good versions were the latest again. The rest of the day is a margin.",
+    "The analysis in the issue cacheable#1692 describes gh-token-monitor and a part that reads the memory of the runner. It was written by a researcher of a security company. The maintainer of keyv answered in the issue with a report of the clean-up, and did not speak of these two parts.",
+    "variants.wiper is true as a precaution: what the command of the attacker does is not known.",
+    "gh-token-monitor stops by itself after 24 hours, so not finding it does not mean that a machine was not hit."
+  ],
+  "advisories": ["MAL-2026-11524", "MAL-2026-11523", "MAL-2026-11558"]
+}

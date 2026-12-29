@@ -1,0 +1,77 @@
+{
+  "$comment": "許可リスト（scripts/lib/license-policy.mjs の ALLOWED）の外にある本番の依存のうち、ライセンスの確認（法律上の助言ではない）を受けたもの。name と license の組で照合する（versions があれば版も）。足すのはライセンスの確認の後だけ。scripts/check-licenses.mjs が読む。この確認は npm の本番依存が宣言するライセンスだけで、イメージや CLI を配るときの義務は別に確かめる。",
+  "reviewed": "2026-11-12（ライセンスの確認。法律上の助言ではない。reason は確認の結果で書き直した）。2026-12-20（glob ほか BlueOak-1.0.0 の 5 件を追加）",
+  "exceptions": [
+    {
+      "name": "@img/sharp-libvips-",
+      "match": "prefix",
+      "license": "LGPL-3.0-or-later",
+      "reason": "next → sharp が動的に読み込む libvips の共有ライブラリ（改変なし、platform ごとのパッケージ）。LGPLv3 の部品群（libvips、glib、pango、librsvg ほか）に加え、cairo（MPL-1.1）と aom（AOM 特許ライセンス）を含む。SaaS として動かすだけなら義務なし。サーバーの Docker イメージは社外に配らない（User 判断 2026-11-12。ghcr の private package を含む）。ghcr の package を public にする・社外の環境にイメージを置くのは配布にあたる。配るときは、LGPL・GPL・MPL-1.1 の全文と、versions.json の版に合うソースの入手先をイメージに入れる。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "elkjs",
+      "license": "EPL-2.0",
+      "reason": "devDependency の prisma CLI が @prisma/client の optional peer として本番側に解決され、@prisma/studio-core 経由で入る。Ceviora のコードは使わない。EPL-2.0（weak copyleft）。SaaS では Prisma Studio を利用者に配信しない限り義務なし。イメージを社外に配るときは、elkjs と ELK（Java）のソースの入手先を案内に書く。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "caniuse-lite",
+      "license": "CC-BY-4.0",
+      "reason": "browserslist が build の時だけ使うデータ。クライアントの bundle には入らない。CC-BY-4.0 §3(a) の表示は、node_modules の LICENSE を残すことで満たす。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "postgres",
+      "license": "Unlicense",
+      "reason": "prisma CLI 経由（elkjs と同じ経路）。Unlicense。義務なし（表記の保持も不要）。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "robust-predicates",
+      "license": "Unlicense",
+      "reason": "prisma CLI → @prisma/studio-core → d3-delaunay 経由。Unlicense。義務なし（表記の保持も不要）。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "lru-cache",
+      "license": "BlueOak-1.0.0",
+      "reason": "permissive。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "glob",
+      "license": "BlueOak-1.0.0",
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。exceljs → archiver → archiver-utils 経由。GHSA-c6wh-w8c3-cv3g の修正のため pnpm.overrides で 7 から 14 に上げた（2026-12-20）。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "minimatch",
+      "license": "BlueOak-1.0.0",
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 の依存（GHSA-g3hv-75wg-m249・GHSA-c859-jr93-m5j4 の修正版 11）。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "minipass",
+      "license": "BlueOak-1.0.0",
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 → path-scurry の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "path-scurry",
+      "license": "BlueOak-1.0.0",
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "@isaacs/nonrecursive-glob-match",
+      "license": "BlueOak-1.0.0",
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "nodemailer",
+      "license": "MIT-0",
+      "reason": "MIT-0。義務なし（表記の保持も不要）。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "pako",
+      "license": "(MIT AND Zlib)",
+      "reason": "MIT と Zlib の両方。どちらも表記の保持だけ。利用者の環境での義務は各自で確かめること"
+    },
+    {
+      "name": "tslib",
+      "license": "0BSD",
+      "reason": "0BSD。義務なし（表記の保持も不要）。利用者の環境での義務は各自で確かめること"
+    }
+  ]
+}

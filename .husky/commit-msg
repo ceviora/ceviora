@@ -1,0 +1,17 @@
+# Validate conventional commit format
+# Pattern: type(scope): description
+# Examples: feat: add pre-commit hooks, fix(api): resolve CORS issue
+commit_msg=$(head -n1 $1)
+
+if ! echo "$commit_msg" | grep -qE "^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?!?: .+"; then
+  echo "❌ Invalid commit message format"
+  echo "Format: type(scope): description"
+  echo "Types: feat, fix, docs, style, refactor, test, chore, perf, ci, build, revert"
+  echo "Example: feat: add pre-commit hooks"
+  echo "Your message: $commit_msg"
+  echo ""
+  echo "Use --no-verify to bypass this check"
+  exit 1
+fi
+
+echo "✅ Commit message format is valid"

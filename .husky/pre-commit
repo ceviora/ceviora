@@ -1,0 +1,14 @@
+# Run lint-staged for quality gates
+npx lint-staged
+
+# Advanced security check (prevent commits with actual secret values)
+# Only check added lines in diff, excluding package files and comments
+if git diff --cached | \
+   grep "^+" | \
+   grep -v "^+++" | \
+   grep -v "package.json\|pnpm-lock.yaml\|\.gitignore" | \
+   grep -iE "(password|secret|key|token)\s*[:=]\s*['\"][^'\"]{8,}" 2>/dev/null; then
+  echo "Warning: Potential secrets detected in staged files"
+  echo "Review your changes and use --no-verify to bypass if intentional"
+  exit 1
+fi

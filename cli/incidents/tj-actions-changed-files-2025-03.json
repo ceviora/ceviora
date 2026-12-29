@@ -1,0 +1,65 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "tj-actions-changed-files-2025-03",
+  "title": "tj-actions/changed-files compromise (CVE-2025-30066, March 2025)",
+  "kind": "action",
+  "drill": false,
+  "period": {
+    "start": "2025-03-12T00:00:00Z",
+    "end": "2025-03-16T00:00:00Z"
+  },
+  "match": {
+    "action": {
+      "repo": "tj-actions/changed-files",
+      "maliciousShas": ["0e58ed8671d6b60d0890c21b07f8835ace038e67"],
+      "mutableRefsAffected": true
+    }
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Pin the action to a commit SHA you have checked, or remove it, in every workflow the card lists."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/advisories/GHSA-mrrh-fwg8-r2c3",
+      "retrievedAt": "2026-11-14"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/GHSA-mrrh-fwg8-r2c3",
+      "retrievedAt": "2026-11-14"
+    },
+    {
+      "url": "https://www.cisa.gov/news-events/alerts/2025/03/18/supply-chain-compromise-third-party-github-action-cve-2025-30066",
+      "retrievedAt": "2026-11-14"
+    }
+  ],
+  "unverified": [
+    "period.start and period.end: CISA advises an audit of uses from 2025-03-12 00:00 UTC to 2025-03-15 12:00 UTC; the GitHub advisory says March 14 to March 15, 2025. The wider CISA start is used. The end, 2025-03-16T00:00:00Z, is a margin assumed by this definition.",
+    "match.action.mutableRefsAffected: CISA advises an audit of uses of all versions. The GitHub advisory gives the range <= 45.0.7, says that multiple version tags were moved, and names v1.0.0, v35.7.7-sec and v44.5.1. That every tag was moved is an assumption.",
+    "reviewdog/action-setup, the upstream of the compromise, is a separate incident and is not part of this definition."
+  ],
+  "advisories": ["GHSA-mrrh-fwg8-r2c3", "CVE-2025-30066"]
+}

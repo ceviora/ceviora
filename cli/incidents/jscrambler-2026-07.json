@@ -1,0 +1,92 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "jscrambler-2026-07",
+  "title": "jscrambler and its plugins compromise (July 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-07-11T15:00:00Z",
+    "end": "2026-07-14T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "grunt-jscrambler@8.5.2",
+      "gulp-jscrambler@8.6.2",
+      "jscrambler-metro-plugin@9.0.2",
+      "jscrambler-webpack-plugin@8.6.2",
+      "jscrambler@8.14.0",
+      "jscrambler@8.16.0",
+      "jscrambler@8.17.0",
+      "jscrambler@8.18.0",
+      "jscrambler@8.20.0"
+    ]
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Upgrade to jscrambler 8.22.0, jscrambler-webpack-plugin 8.6.3, gulp-jscrambler 8.6.3, grunt-jscrambler 8.5.3 and jscrambler-metro-plugin 9.0.3 or later, and reinstall from a clean state."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://jscrambler.com/blog/security-incident-postmortem-jscrambler/",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/jscrambler/jscrambler/issues/322",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/advisories/GHSA-v3g3-4x77-rw68",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-10187",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://registry.npmjs.org/-/org/jscrambler/package",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the registry gives 15:12:40 UTC on July 11, 2026 for the first version, and the maintainers say that npm removed them at 08:37 UTC on July 13. The rest of the day is a margin for mirrors and caches.",
+    "What the versions read: the maintainers do not say. OSV infers a stealer of wallets and browser sessions.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": [
+    "GHSA-v3g3-4x77-rw68",
+    "MAL-2026-10187",
+    "MAL-2026-10673",
+    "MAL-2026-10674"
+  ]
+}

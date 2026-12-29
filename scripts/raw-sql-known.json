@@ -1,0 +1,272 @@
+{
+  "entries": [
+    {
+      "file": "app/lib/audit/retention.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": ["tests/integration/audit/audit-retention.db.test.ts"],
+      "statements": [{ "sqlHash": "d7fa3080cb019ece", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/auth/session-retention.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": ["tests/integration/auth/session-retention.db.test.ts"],
+      "statements": [{ "sqlHash": "2909d723cb351621", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/db/delete-in-batches.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": ["tests/integration/audit/delete-in-batches.db.test.ts"],
+      "statements": [{ "sqlHash": "eda217919262b375", "code": "42601" }]
+    },
+    {
+      "file": "app/lib/github-app/eligibility.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/github-app-poll.db.test.ts",
+        "tests/integration/supply-chain/github-app-sync.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "928dced0b366e1c8", "code": "SKIP" },
+        { "sqlHash": "981b6e8bf054d654", "code": "SKIP" }
+      ]
+    },
+    {
+      "file": "app/lib/github-app/sync-runner.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/github-app-poll.db.test.ts",
+        "tests/integration/supply-chain/github-app-sync.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "92ac3b75ae8be40c", "code": "SKIP" },
+        { "sqlHash": "cd759f406b7b69c5", "code": "42601" }
+      ]
+    },
+    {
+      "file": "app/lib/github/workflow-existing.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/workflow-existing.db.test.ts"
+      ],
+      "statements": [{ "sqlHash": "ab2ec6a435099931", "code": "42601" }]
+    },
+    {
+      "file": "app/lib/notifications/legacy-settings-cleanup.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/notifications/legacy-settings-cleanup.db.test.ts",
+        "tests/integration/notifications/legacy-settings-cleanup-slack.db.test.ts",
+        "tests/integration/notifications/legacy-settings-cleanup-sms-inapp.db.test.ts",
+        "tests/integration/notifications/legacy-sms-log-cleanup.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "f343de015b44367b", "code": "SKIP" },
+        { "sqlHash": "fba5df5c1fdab929", "code": "SKIP" },
+        { "sqlHash": "dac30169633c91e0", "code": "SKIP" },
+        { "sqlHash": "35695d7969e7e2f5", "code": "SKIP" },
+        { "sqlHash": "f96e8adcc6c57b63", "code": "SKIP" },
+        { "sqlHash": "1756336ddc86ecf4", "code": "42601" },
+        { "sqlHash": "ac4f7804215e2495", "code": "42601" },
+        { "sqlHash": "cb00408cb05a821a", "code": "42601" },
+        { "sqlHash": "acac8c479e5fa140", "code": "42601" }
+      ]
+    },
+    {
+      "file": "app/lib/notifications/retention.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/notifications/user-notifications.db.test.ts"
+      ],
+      "statements": [{ "sqlHash": "6729d85d9c7c121a", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/notifications/user-notification-queries.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/notifications/user-notifications.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "0152db14a63cdf06", "code": "SKIP" },
+        { "sqlHash": "04a13b662a0dc32a", "code": "SKIP" },
+        { "sqlHash": "0d4a20eaaeac7639", "code": "SKIP" },
+        { "sqlHash": "1928561a5db2ba05", "code": "SKIP" },
+        { "sqlHash": "4e523a5ae5b4636c", "code": "SKIP" },
+        { "sqlHash": "70df647ae95586f4", "code": "SKIP" },
+        { "sqlHash": "93ad8b537c5993b2", "code": "SKIP" },
+        { "sqlHash": "c17b352e47bab3a9", "code": "SKIP" },
+        { "sqlHash": "ceadab570bcb5fe3", "code": "SKIP" }
+      ]
+    },
+    {
+      "file": "app/lib/supply-chain/check-service.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": ["tests/integration/supply-chain/ci-check.db.test.ts"],
+      "statements": [{ "sqlHash": "9ee02fdfc0170c16", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/supply-chain/coverage-read.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/project-coverage.db.test.ts"
+      ],
+      "statements": [{ "sqlHash": "0d36d58552129683", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/supply-chain/finding-delivery.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": ["tests/integration/supply-chain/finding-notify.db.test.ts"],
+      "statements": [{ "sqlHash": "2071b5002a20097a", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/supply-chain/finding-history.ts",
+      "reason": "Prisma.sql fragments of the cursor: the check skips a fragment on its own, while the statement that uses them is correct at run time (the DB test runs it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/finding-history.db.test.ts",
+        "tests/integration/supply-chain/finding-history-periods.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "775baad101bd78d3", "code": "SKIP" },
+        { "sqlHash": "893d2d714fa6f5ab", "code": "SKIP" },
+        { "sqlHash": "ec8c9ebdd30ec8cf", "code": "SKIP" }
+      ]
+    },
+    {
+      "file": "app/lib/supply-chain/findings.ts",
+      "reason": "savepoint commands around the read of R1: the check plans SELECT / DML statements only and skips them, while they are correct at run time (the DB test runs them)",
+      "coveredBy": [
+        "tests/integration/supply-chain/resolve-vanished-timeout.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "31058b552e109abf", "code": "SKIP" },
+        { "sqlHash": "40900e68fefc7dd8", "code": "SKIP" },
+        { "sqlHash": "ffba4e4cd84c8237", "code": "SKIP" }
+      ]
+    },
+    {
+      "file": "app/lib/supply-chain/findings.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": ["tests/integration/supply-chain/severity-write.db.test.ts"],
+      "statements": [{ "sqlHash": "ce5c0aeff2dc67aa", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/supply-chain/metrics.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/github-app-sync.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "86c320c99fde420e", "code": "42601" },
+        { "sqlHash": "d93649c7cab0208d", "code": "42601" }
+      ]
+    },
+    {
+      "file": "app/lib/supply-chain/metrics.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/github-app-workflow-scan.db.test.ts"
+      ],
+      "statements": [{ "sqlHash": "7dcd9667dc1ec476", "code": "42601" }]
+    },
+    {
+      "file": "app/lib/supply-chain/metrics.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/github-app-workflow-wait-metric.db.test.ts"
+      ],
+      "statements": [{ "sqlHash": "96369f0fe9786083", "code": "42601" }]
+    },
+    {
+      "file": "app/lib/supply-chain/osv-sync.ts",
+      "reason": "`SET LOCAL` (line 450) and `LOCK TABLE` (line 451) are not SELECT / DML statements, so the check skips them; the DB test runs them",
+      "coveredBy": [
+        "tests/integration/supply-chain/osv-sync-ecosystems.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "919dc1c25c5da6d5", "code": "SKIP" },
+        { "sqlHash": "daff61f2197be845", "code": "SKIP" }
+      ]
+    },
+    {
+      "file": "app/lib/supply-chain/rematch-heads.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/rematch-heads.db.test.ts",
+        "tests/integration/supply-chain/rematch-stream.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "04dc59ab0fa5dabf", "code": "SKIP" },
+        { "sqlHash": "0c2e06444118722b", "code": "42601" },
+        { "sqlHash": "42993079c20f6a6a", "code": "SKIP" },
+        { "sqlHash": "49b774f11d5a9895", "code": "42601" },
+        { "sqlHash": "530d18c4fe7da6d7", "code": "42601" },
+        { "sqlHash": "95b835ab270e53d6", "code": "SKIP" },
+        { "sqlHash": "98e980d4f7a81bfc", "code": "SKIP" },
+        { "sqlHash": "a819a844e5006e12", "code": "SKIP" },
+        { "sqlHash": "b3607a2cc75795ba", "code": "SKIP" },
+        { "sqlHash": "ceb482c1d970a225", "code": "SKIP" },
+        { "sqlHash": "de335eeaf8286f7e", "code": "42601" }
+      ]
+    },
+    {
+      "file": "app/lib/supply-chain/retention.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": ["tests/integration/supply-chain/retention.db.test.ts"],
+      "statements": [
+        { "sqlHash": "0685dd7e73cae366", "code": "SKIP" },
+        { "sqlHash": "1ab80c4854dcd91b", "code": "SKIP" },
+        { "sqlHash": "49ec490b38eced9d", "code": "SKIP" },
+        { "sqlHash": "90c14e80ee7c1288", "code": "SKIP" },
+        { "sqlHash": "9be4614154820479", "code": "SKIP" },
+        { "sqlHash": "b7403f90afdf63fe", "code": "SKIP" }
+      ]
+    },
+    {
+      "file": "app/lib/supply-chain/rollout.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/severity-write.db.test.ts",
+        "tests/integration/supply-chain/rollout.db.test.ts"
+      ],
+      "statements": [{ "sqlHash": "04c4f6ef0a5e5088", "code": "SKIP" }]
+    },
+    {
+      "file": "app/lib/supply-chain/team-findings.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/supply-chain/team-findings-per-version.db.test.ts",
+        "tests/integration/supply-chain/team-findings-withdrawn-index.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "122ff55b0512b8a3", "code": "42601" },
+        { "sqlHash": "161aaadf89de10e4", "code": "SKIP" },
+        { "sqlHash": "18d5142824d479d4", "code": "SKIP" },
+        { "sqlHash": "1cad3f88102304c3", "code": "SKIP" },
+        { "sqlHash": "2c6fdb8ba5c1b295", "code": "SKIP" },
+        { "sqlHash": "3a5c385ba312e931", "code": "SKIP" },
+        { "sqlHash": "6b3a051f11349f3e", "code": "42601" },
+        { "sqlHash": "6b7d8fc4ae1d8e60", "code": "SKIP" },
+        { "sqlHash": "6d3d9b76bebe77a5", "code": "42P01" },
+        { "sqlHash": "7508c15587f15d81", "code": "SKIP" },
+        { "sqlHash": "8f1c26b45bc2cd9b", "code": "SKIP" },
+        { "sqlHash": "ac7efd76a1d9a694", "code": "SKIP" },
+        { "sqlHash": "d5b4d25088f03dc3", "code": "SKIP" },
+        { "sqlHash": "fbbf3ed2c551e1d3", "code": "SKIP" }
+      ]
+    },
+    {
+      "file": "app/lib/teams/contact-data-retention.ts",
+      "reason": "built from Prisma.sql fragments: the check replaces every fragment with NULL, so the statement fails to plan or is skipped, while the query is correct at run time (the DB tests run it)",
+      "coveredBy": [
+        "tests/integration/notifications/contact-data-overdue.db.test.ts",
+        "tests/integration/notifications/contact-data-retention.db.test.ts"
+      ],
+      "statements": [
+        { "sqlHash": "164b95133584e6d3", "code": "SKIP" },
+        { "sqlHash": "22ee727485a0c6cf", "code": "SKIP" },
+        { "sqlHash": "4e09dfe4dc87b2e1", "code": "SKIP" },
+        { "sqlHash": "7231498b1eb3615c", "code": "42601" },
+        { "sqlHash": "db86656ce709eda6", "code": "SKIP" }
+      ]
+    }
+  ]
+}

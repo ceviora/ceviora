@@ -1,0 +1,170 @@
+# Alert rules of the CI dependency check (ADR-0023, PTL-5) and of sessions (ADR-0027). The pilot Prometheus reads this
+# file through `rule_files` (prometheus-pilot.yml, mounted by docker-compose.pilot.yml); checked with `promtool check
+# rules` (2026-11-20). Not yet done: a notification target (no Alertmanager), production.
+#
+# 429, 5xx and a stale mirror make a customer's CI fail, so these are the signals to watch before token issuance is on.
+groups:
+  - name: ceviora-supply-chain
+    rules:
+      # The mirror stopped catching up: every verdict becomes `stale` after SUPPLY_CHAIN_STALE_AFTER_MS (2 h by default)
+      - alert: CevioraOsvSyncStale
+        expr: time() - max by (ecosystem) (ceviora_osv_sync_last_success_timestamp_seconds) > 7200
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'OSV sync for {{ $labels.ecosystem }} has not caught up for over 2 hours (CI checks answer stale)'
+      # No successful run was ever recorded: the series does not exist
+      - alert: CevioraOsvSyncNeverSucceeded
+        expr: absent(ceviora_osv_sync_last_success_timestamp_seconds)
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: 'No OSV sync run has caught up (series missing)'
+      - alert: CevioraCiCheckErrorRate
+        expr: |
+          sum(rate(ceviora_ci_check_total{result="error"}[10m]))
+            / clamp_min(sum(rate(ceviora_ci_check_total[10m])), 1e-9) > 0.01
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'More than 1% of CI checks end in a 5xx'
+      - alert: CevioraCiCheckRateLimited
+        expr: sum(rate(ceviora_ci_check_total{result="rate_limited"}[10m])) > 0.1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'CI checks are being answered 429 (a pipeline is looping, or an address is being blocked)'
+      - alert: CevioraCiCheckStaleVerdicts
+        expr: sum(rate(ceviora_ci_check_total{status="stale"}[10m])) > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'CI checks are getting stale verdicts (the CLI fails the build)'
+      - alert: CevioraCiCheckSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(ceviora_ci_check_duration_seconds_bucket{result="ok"}[10m]))) > 5
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'P95 of POST /api/ci/check is over 5 s'
+      - alert: CevioraSuspiciousNotificationFailing
+        expr: sum(increase(ceviora_supply_chain_notification_failures_total[30m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'A notification of a suspicious CI submission could not be delivered'
+      # The delivery runs in the worker, which is not scraped: this gauge is read from audit_logs by the web process.
+      # `failed` = out of attempts (the job is kept in the supply-chain-notify queue), `pending` = not delivered 5 minutes
+      # after detection (the worker is down, the queue is off, or Redis is unreachable), `expired` = closed after 24 hours
+      # undelivered. A row stays in the gauge for 7 days unless a later notification of the same key reached the team
+      - alert: CevioraSuspiciousNotificationUndelivered
+        expr: sum(ceviora_supply_chain_notifications_undelivered) > 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'A suspicious CI submission was detected and the team has not been told (check the supply-chain-notify worker and SUPPLY_CHAIN_NOTIFY_QUEUE)'
+      # The sweep runs in the worker: this counter only moves where the worker's metrics are collected. The gauge above
+      # (state="expired") is what a scrape of the web process sees
+      - alert: CevioraSuspiciousNotificationExpired
+        expr: sum(increase(ceviora_supply_chain_notification_failures_total{channel="expired"}[1h])) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: 'A suspicious CI submission stayed undelivered for 24 hours and was closed without the team being told'
+      # The refresh runs on every scrape of /api/metrics: no series means the scrape or the refresh is broken, and the
+      # alert above cannot fire
+      - alert: CevioraSuspiciousNotificationGaugeMissing
+        expr: absent(ceviora_supply_chain_notifications_undelivered)
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'The undelivered-notification gauge is missing (the metrics refresh failed or the web process is not scraped)'
+      # SEC-1b: retention keeps the anchor set of every head, so a lost anchor means that invariant broke (the submission
+      # was compared with the oldest set the ref still had). Counted by the web process that serves /api/ci/check
+      - alert: CevioraSupplyChainAnchorLost
+        expr: increase(ceviora_supply_chain_anchor_lost_total[1h]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'A ref lost its anchor set (retention or a manual delete removed it); the submission was compared with the oldest set left (see the warn log for the project and ref)'
+  # The GitHub App sync and the audit log retention run in the worker, which is not scraped: the web process derives
+  # these gauges from the database on every scrape of /api/metrics
+  - name: ceviora-github-app
+    rules:
+      # A repository marked for a sync (a push, the daily mark), or an installation marked for its repository list (a
+      # binding, a webhook, a team's request), has waited for 15 minutes. Repositories whose last sync
+      # was an error are left out of this gauge (they wait out a pause by design; see the alert below). A repository
+      # whose workflow check is error / partial is counted from the end of its 10-minute wait (the second gauge)
+      - alert: CevioraGithubAppSyncBehind
+        expr: ceviora_github_app_sync_oldest_mark_age_seconds > 900 or ceviora_github_app_workflow_wait_oldest_due_age_seconds > 900 or ceviora_github_app_installation_list_oldest_mark_age_seconds > 900
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A GitHub App repository sync or installation repository list has waited over 15 minutes (check the worker, GITHUB_APP_SYNC_ENABLED, and GitHub rate limits)'
+      # `error` = a failed attempt that keeps being retried; `forbidden` = the App lost access to the repository; a
+      # workflow check in `error` (ADR-0028 section 6) counts too
+      - alert: CevioraGithubAppRepositoriesFailing
+        expr: (sum(ceviora_github_app_repositories{sync_status=~"error|forbidden"}) or vector(0)) + (sum(ceviora_github_app_workflow_scans{workflow_scan_status="error"}) or vector(0)) > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: 'GitHub App repositories have been in the error or forbidden state for over an hour'
+      # The retention job runs daily: a row 3 days past its end of life means it is off, failing or too slow
+      - alert: CevioraAuditLogRetentionOverdue
+        expr: ceviora_audit_log_overdue_oldest_age_days > 3
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: 'audit_logs rows are more than 3 days past their retention (AUDIT_LOG_RETENTION_ENABLED, the worker, or the batch limit)'
+      # The retention job runs daily: a row 3 days past its end of life means it is off, failing or too slow
+      - alert: CevioraContactDataRetentionOverdue
+        expr: ceviora_contact_data_overdue_oldest_age_days > 3
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: 'notification_logs or team_invitations rows are more than 3 days past their 30-day retention (CONTACT_DATA_RETENTION_ENABLED, the worker, or the batch limit)'
+  # Sessions (ADR-0027). A refresh token that was rotated away came back after the race window: a copy of it exists
+  # outside the browser it was issued to, and its session has been revoked. Any occurrence is worth a look.
+  - name: ceviora-auth
+    rules:
+      - alert: CevioraRefreshTokenReuse
+        expr: increase(ceviora_auth_refresh_total{result="reuse"}[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'A refresh token was reused after rotation (session revoked): a copy of it may have leaked (ADR-0027)'
+      # ADR-0027 resume condition (a): 3 or more reuses in 30 days. The pilot Prometheus keeps exactly 30d
+      # (--storage.tsdb.retention.time=30d in docker-compose.pilot.yml), so the window is complete only after 30 days of
+      # data; a younger TSDB (restart with a wiped volume) under-counts. increase() also extrapolates at the window edges.
+      - alert: CevioraRefreshTokenReuseReview
+        expr: sum(increase(ceviora_auth_refresh_total{result="reuse"}[30d])) >= 3
+        labels: { severity: warning }
+        annotations:
+          summary: 'Refresh token reuse reached 3 in 30 days: review the ADR-0027 resume condition (leak signs, or clients losing refresh responses)'
+      # Logins refused with a 503 because the password check budget (LOGIN_PASSWORD_CHECK_CONCURRENCY) was full: a flood of
+      # logins, or a limit set too low (ADR-0027 section 3)
+      - alert: CevioraLoginBudgetFull
+        expr: increase(ceviora_auth_login_busy_total[5m]) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Logins were refused in the last 5 minutes because the password check budget is full: a login flood, or LOGIN_PASSWORD_CHECK_CONCURRENCY is too low (ADR-0027)'
+      # Password checks the bcrypt worker threads could not answer (queue full, timeout, a crashed thread, a thread that
+      # was never registered in production): the login and the password change answer 503 (ADR-0027 section 3)
+      - alert: CevioraPasswordHasherUnavailable
+        expr: sum(increase(ceviora_auth_password_hasher_unavailable_total[5m])) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Password checks were refused in the last 5 minutes because the bcrypt threads were unavailable (reason label: queue-full, timeout, thread-failed, bad-message, bad-result, not-registered, closed): check the server log and PASSWORD_HASH_THREADS (ADR-0027)'
+      # Rate-limit checks counted in memory because Redis failed (refused commands, or Redis unreachable): each replica then
+      # counts on its own, so a limit is effectively multiplied by the number of replicas (ADR-0027 section 3). Only a
+      # sustained fallback fires. The first check of a process waits for its first connection, up to the command timeout:
+      # a start counts nothing when that connection is ready in time, and counts from its first check when Redis is down
+      # or the connection takes longer. It fires on a fallback that lasts or comes back within 5 minutes; it does not see
+      # one that comes back less often, nor an outage while checks arrive less than once in 5 minutes (low traffic, when
+      # counting per replica matters little)
+      # The sum is over every replica: starts of several replicas within 5 minutes of each other while Redis is down or
+      # slow to connect (a rolling deploy) can join into one 6-minute stretch and fire it; evaluate per instance before
+      # running more than one replica
+      - alert: CevioraRateLimitFallback
+        expr: sum by (limiter) (increase(ceviora_rate_limit_fallback_total[5m])) > 0
+        for: 6m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Rate limiting has kept falling back to in-memory counting for 6 minutes: Redis refuses commands, does not answer in time, or is unreachable (ADR-0027)'

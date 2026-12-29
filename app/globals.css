@@ -1,0 +1,242 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens: a plain work tool. White surfaces, neutral grays, hairline rules instead of boxes, small radii, no
+ * shadows (except a floating menu), no gradients. Color carries meaning only: severity and status (success / warning
+ * / danger / sev-*) and links. Tailwind 4 reads colors from @theme only; tailwind.config.ts is not loaded.
+ *
+ * Screens use the semantic tokens (canvas / panel / raised / line / fg / fg-muted / primary / link / success /
+ * warning / danger / sev-*). They are defined once for the light theme in @theme and replaced for the dark theme
+ * in the prefers-color-scheme block below, so the same class name is right in both. Do not use numbered steps
+ * for text or fills in screens (tests/ui/semantic-color-tokens.test.ts); the primary scale is the palette the
+ * semantic tokens are drawn from.
+ */
+@theme {
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, 'Hiragino Sans',
+    'Noto Sans JP', sans-serif;
+  --font-mono:
+    ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, monospace;
+
+  /* Ink scale (hue 237, low chroma). 900 is the logo ink. */
+  --color-primary-50: oklch(96.5% 0.01 237);
+  --color-primary-100: oklch(93% 0.017 237);
+  --color-primary-200: oklch(86% 0.03 237);
+  --color-primary-300: oklch(76% 0.045 237);
+  --color-primary-400: oklch(64% 0.06 237);
+  --color-primary-500: oklch(52% 0.065 237);
+  --color-primary-600: oklch(42% 0.06 237);
+  --color-primary-700: oklch(35% 0.055 237);
+  --color-primary-800: oklch(31% 0.05 237);
+  --color-primary-900: oklch(27.6% 0.047 237);
+  --color-primary-950: oklch(21% 0.04 237);
+
+  --color-brand-50: var(--color-primary-50);
+  --color-brand-100: var(--color-primary-100);
+  --color-brand-200: var(--color-primary-200);
+  --color-brand-300: var(--color-primary-300);
+  --color-brand-400: var(--color-primary-400);
+  --color-brand-500: var(--color-primary-500);
+  --color-brand-600: var(--color-primary-600);
+  --color-brand-700: var(--color-primary-700);
+  --color-brand-800: var(--color-primary-800);
+  --color-brand-900: var(--color-primary-900);
+  --color-brand-950: var(--color-primary-950);
+
+  /* Shape: small radii, no shadow. Rules and rows carry the structure. */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.375rem;
+  --radius-2xl: 0.375rem;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 2px 8px oklch(0% 0 0 / 0.1);
+  --shadow-xl: 0 2px 8px oklch(0% 0 0 / 0.1);
+  --shadow-2xl: 0 4px 16px oklch(0% 0 0 / 0.14);
+
+  /* Surfaces: white, with a light gray for hover / selected rows and table heads */
+  --color-canvas: oklch(100% 0 0);
+  --color-panel: oklch(100% 0 0);
+  --color-raised: oklch(96.5% 0.003 260);
+  --color-scrim: oklch(20% 0.01 260 / 0.45);
+
+  /* Text and lines */
+  --color-fg: oklch(24% 0.01 260);
+  --color-fg-muted: oklch(46% 0.012 260);
+  --color-line: oklch(24% 0.01 260 / 0.14);
+  --color-line-strong: oklch(57% 0.01 260);
+
+  /* Fills (primary button) and links. Links are the one blue. */
+  --color-primary: oklch(24% 0.01 260);
+  --color-primary-hover: oklch(34% 0.01 260);
+  --color-on-primary: oklch(100% 0 0);
+  --color-link: oklch(45% 0.15 255);
+  --color-focus: oklch(45% 0.15 255);
+
+  /* Meaning. The plain name is the text / icon / border color, -subtle is a tinted background that text of the
+     same name stays 4.5:1 on, -solid is a filled badge with -on text. */
+  --color-success: oklch(47% 0.12 160);
+  --color-success-subtle: oklch(95% 0.04 160);
+  --color-warning: oklch(49% 0.12 62);
+  --color-warning-subtle: oklch(95% 0.05 85);
+  --color-danger: oklch(50% 0.19 27);
+  --color-danger-subtle: oklch(95% 0.03 27);
+  --color-danger-solid: oklch(50% 0.19 27);
+  --color-danger-on: oklch(97% 0.007 89);
+
+  /* Severity: one hue per level, used for badges and chart marks (figures need 3:1, text 4.5:1 on canvas / raised) */
+  --color-sev-critical: oklch(50% 0.19 27);
+  --color-sev-high: oklch(52% 0.15 55);
+  --color-sev-medium: oklch(52% 0.12 85);
+  --color-sev-low: oklch(45% 0.1 237);
+  --color-sev-info: var(--color-fg-muted);
+}
+
+/* Dark theme: follows the OS setting. Only variables change, so there is no script and nothing flashes. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: oklch(18% 0.004 260);
+    --color-panel: oklch(18% 0.004 260);
+    --color-raised: oklch(24% 0.005 260);
+    --color-scrim: oklch(8% 0.005 260 / 0.7);
+
+    --color-fg: oklch(94% 0.004 260);
+    --color-fg-muted: oklch(75% 0.008 260);
+    --color-line: oklch(94% 0.004 260 / 0.14);
+    --color-line-strong: oklch(58% 0.008 260);
+
+    --color-primary: oklch(94% 0.004 260);
+    --color-primary-hover: oklch(86% 0.005 260);
+    --color-on-primary: oklch(18% 0.004 260);
+    --color-link: oklch(78% 0.11 250);
+    --color-focus: oklch(78% 0.11 250);
+
+    --color-success: oklch(79% 0.15 160);
+    --color-success-subtle: oklch(24% 0.06 160);
+    --color-warning: oklch(83% 0.14 85);
+    --color-warning-subtle: oklch(25% 0.06 85);
+    --color-danger: oklch(76% 0.15 25);
+    --color-danger-subtle: oklch(24% 0.07 27);
+    --color-danger-solid: oklch(70% 0.17 25);
+    --color-danger-on: oklch(27.6% 0.047 237);
+
+    --color-sev-critical: oklch(73% 0.16 25);
+    --color-sev-high: oklch(76% 0.15 55);
+    --color-sev-medium: oklch(84% 0.14 90);
+    --color-sev-low: oklch(78% 0.09 237);
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+    /* Keep focused elements clear of the sticky top bar and the mobile tab bar (WCAG 2.4.11) */
+    scroll-padding-top: 3.5rem;
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-primary);
+  }
+
+  /* One visible focus style for every interactive element (WCAG 2.4.7 / 2.4.13) */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-bottom: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Essential Components Only */
+@layer components {
+  /* Animations */
+  .fade-in {
+    animation: fadeIn 0.3s ease-in-out;
+  }
+
+  .animate-fade-in-up {
+    animation: fadeInUp 0.4s ease-out;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn 0.2s ease-out;
+  }
+
+  .scale-in {
+    animation: scaleIn 0.2s ease-out;
+  }
+}
+
+/* Animation Keyframes */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Responsive Utilities */
+.p-responsive {
+  padding: 1rem;
+}
+
+@media (min-width: 768px) {
+  .p-responsive {
+    padding: 1.5rem;
+  }
+}

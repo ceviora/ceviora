@@ -1,0 +1,129 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "weavedb-wao-2026-05",
+  "title": "WeaveDB and wao packages compromise (May 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-05-25T22:00:00Z",
+    "end": "2026-05-30T00:00:00Z"
+  },
+  "match": {
+    "npm": [
+      "ai3@0.3.5",
+      "aonote@0.11.1",
+      "arjson@0.1.4",
+      "arnext@0.1.5",
+      "atomic-notes@0.5.3",
+      "create-arnext-app@0.0.10",
+      "cwao-tools@0.3.1",
+      "cwao-units@0.8.3",
+      "cwao@0.5.6",
+      "fpjson-lang@0.1.7",
+      "hbsig@0.3.1",
+      "hbsig@0.3.2",
+      "monade@0.0.7",
+      "roidjs@0.1.7",
+      "test-ajs@0.1.19",
+      "testnpmnmp@1.0.21",
+      "wao@0.41.2",
+      "wao@0.41.3",
+      "wao@0.41.4",
+      "warp-contracts-plugin-deploy-test@3.0.1",
+      "wdb-cli@0.1.1",
+      "wdb-core@0.1.2",
+      "wdb-sdk@0.1.2",
+      "weavedb-base@0.45.3",
+      "weavedb-base@0.45.4",
+      "weavedb-client@0.45.3",
+      "weavedb-console@0.2.1",
+      "weavedb-contracts@0.45.2",
+      "weavedb-exm-sdk-web@0.7.4",
+      "weavedb-exm-sdk@0.7.4",
+      "weavedb-lite@0.1.1",
+      "weavedb-node-client@0.45.3",
+      "weavedb-offchain@0.45.4",
+      "weavedb-sdk-base@0.21.1",
+      "weavedb-sdk-node@0.45.3",
+      "weavedb-sdk@0.45.3",
+      "weavedb-tools@0.45.3",
+      "weavedb-warp-contracts-plugin-deploy@1.0.11",
+      "zkjson@0.8.5"
+    ],
+    "partial": true
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": true
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "weavedb-base 0.45.4 can still be installed. Run collect with --until set to the current time in UTC (such as 2026-12-29T00:00:00Z). Treat every run listed as lockfile-hit-after-period as affected, unless weavedb-base 0.45.4 is the only affected version in it and you have checked the contents of that version. The card does not list the secrets of such a run, so read them from its workflow file."
+    },
+    {
+      "text": "Take a later release of the affected packages, or the last one from before the period, and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Move the funds of any wallet that was on an affected machine."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://registry.npmjs.org/wao",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://registry.npmjs.org/weavedb-client",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-4711",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-4716",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-4715",
+      "retrievedAt": "2026-12-29"
+    },
+    {
+      "url": "https://registry.npmjs.org/weavedb-base",
+      "retrievedAt": "2026-12-29"
+    }
+  ],
+  "unverified": [
+    "match.partial is true: no statement of the owner was found. The list is what OSV lists as malicious, compared with the versions that are gone from the registry.",
+    "Some of the versions may be clean releases the owner made afterwards. OSV (MAL-2026-4715) lists weavedb-base 0.45.4, but on 2026-12-29 the registry showed no install script for it, and the same size as 0.45.2.",
+    "That a version has no install script does not mean that it is clean. The contents of weavedb-base 0.45.4 were not checked.",
+    "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source used here reports a wipe."
+  ],
+  "advisories": ["MAL-2026-4711", "MAL-2026-4715", "MAL-2026-4716"]
+}

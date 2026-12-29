@@ -1,0 +1,54 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "drill-template",
+  "title": "DRILL: pretend an action we use was compromised",
+  "kind": "action",
+  "drill": true,
+  "period": {
+    "start": "2026-01-01T00:00:00Z",
+    "end": "2026-01-02T00:00:00Z"
+  },
+  "match": {
+    "action": {
+      "repo": "actions/checkout",
+      "mutableRefsAffected": true,
+      "refs": ["v4"]
+    }
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Pin the action to a commit SHA you have checked, or remove it, in every workflow the card lists."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions",
+      "retrievedAt": "2026-11-14"
+    }
+  ],
+  "unverified": [
+    "Everything: this is a template. Copy it, set the period to a window in which your repository really ran, and set match to an action or package you really use."
+  ]
+}

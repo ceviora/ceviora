@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The `@ceviora/cli` package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html); its version is the one in `cli/package.json`.
+
+## [Unreleased]
+
+### Added
+
+- `./ceviora demo`, which starts Ceviora with made-up sample data, and `./ceviora setup`, which sets up a server, each with one command and in English or Japanese. They need Docker only. `CEVIORA_DEFAULT_LOCALE` sets the language of the screens for a browser that has not chosen one.
+- `yarn.lock` (yarn 1, yarn 3.2 or later, and yarn 4), beside `pnpm-lock.yaml` and `package-lock.json`, in the CI check and the GitHub App. A repository that is already connected is read from its next sync on, without connecting it again.
+- PyPI (`uv.lock`, `poetry.lock`) and crates.io (`Cargo.lock`) support in the CI check, the CLI and the GitHub App. The advisory sync covers npm by default; `OSV_SYNC_ECOSYSTEMS` adds the others.
+- For each project, the list of the dependencies that are checked, each marked direct or transitive when the lockfile says which it is, with the direct dependencies a transitive one comes from (not for `poetry.lock` and the `yarn.lock` of yarn 1; a repository that is already connected gets them when its lockfile next changes), and the history of resolved findings with the earlier responses of a dependency that comes back.
+- Compromised dependency check in CI: OSV advisories are synced and matched against lockfiles, a lockfile that resolves a compromised version fails the CI job (`ceviora-check`), and findings can be synced to GitHub Issues (`ceviora-issues`).
+- SaaS vendor breach notices: security news feeds (RSS and HTML) are crawled, vendor incidents are matched to the vendors a team uses, and the team is notified. A `SUPER_ADMIN` manages the vendor catalog (a built-in list is included), manual incidents and the news feeds.
+- CI configuration audit (`ceviora-workflows`) and secret detection (`ceviora-credentials`) as CLI commands that run locally. Also in the CLI: vendor hints (`ceviora-vendors`) and an incident card for a compromised dependency (`ceviora-replay`), with an offline demo on made-up data (`ceviora-replay demo`).
+- Notifications by Slack, email and Socket.IO, and a Next.js dashboard with an inbox, project and token management, vendor subscriptions and notification settings. A project that has not been checked is never shown as clear, and a stopped GitHub sync says why and what to do.
+- GitHub App integration (read-only, to check a repository's lockfiles and workflow files) and session refresh with rotating refresh tokens.
+- `pnpm user:create`, which makes the first user of a deployment.
+- Docker and Docker Compose files for development and a production-like setup, and a CI workflow that runs typecheck, lint, tests and the build. No PostgreSQL extension is needed.
+
+### Security
+
+- Supported Node.js versions start at the releases that fix CVE-2026-143945 and CVE-2026-111497: 22.23.4, 24.22.1 and 26.15.1.

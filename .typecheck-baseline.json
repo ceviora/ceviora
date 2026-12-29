@@ -1,0 +1,12 @@
+{
+  "total": 6,
+  "files": {
+    "app/api/_lib/auth.ts": {
+      "TS2339": 2
+    },
+    "app/api/security/csp-report/route.ts": {
+      "TS2339": 2,
+      "TS2345": 2
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "name": "core-js",
+      "version": "3.38.1",
+      "license": "MIT",
+      "homepage": "https://github.com/zloirock/core-js",
+      "file": "core-js.LICENSE",
+      "note": "Polyfill inside next/dist/build/polyfills/polyfill-nomodule.js"
+    },
+    {
+      "name": "whatwg-fetch",
+      "version": "",
+      "license": "MIT",
+      "homepage": "https://github.com/JakeChampion/fetch",
+      "file": "whatwg-fetch.LICENSE",
+      "note": "Polyfill in next/dist/build/polyfills/fetch/whatwg-fetch.js"
+    },
+    {
+      "name": "Inter (font)",
+      "version": "",
+      "license": "OFL-1.1",
+      "homepage": "https://github.com/rsms/inter",
+      "file": "inter.LICENSE.txt",
+      "note": "Self-hosted by next/font/google (app/layout.tsx)"
+    }
+  ]
+}

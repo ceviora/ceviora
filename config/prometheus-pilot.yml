@@ -1,0 +1,37 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'ceviora-pilot'
+    environment: 'development'
+
+# Alert rules (mounted read-only by docker-compose.pilot.yml). The pilot has no Alertmanager: a firing alert is only
+# visible at /alerts of Prometheus.
+rule_files:
+  - /etc/prometheus/rules/supply-chain-alerts.yml
+  - /etc/prometheus/rules/news-alerts.yml
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['127.0.0.1:39091']
+        labels:
+          service: 'prometheus'
+
+  # Ceviora Next.js application of the pilot (app-pilot, published on 127.0.0.1:33001 by docker-compose.pilot.yml; this
+  # Prometheus runs on the host network). Not the dev server on 33000.
+  - job_name: 'ceviora-app'
+    static_configs:
+      - targets: ['127.0.0.1:33001']
+        labels:
+          service: 'ceviora'
+          component: 'next-app'
+    metrics_path: '/api/metrics'
+    # GET /api/metrics requires METRICS_SCRAPE_TOKEN as a Bearer token. The token file is mounted by
+    # docker-compose.pilot.yml (see .env.example: METRICS_SCRAPE_TOKEN_HOST_FILE); the app reads the same file, no quotes.
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics-scrape-token
+    scrape_interval: 30s
+    scrape_timeout: 10s

@@ -1,0 +1,14 @@
+{
+  "note": "The files whose change can change what the workflow check finds, and their sha256 when WORKFLOW_RULES_VERSION was last raised. A change of any of them without a new version fails tests/unit/github-app/workflow-version.test.ts: raise WORKFLOW_RULES_VERSION (cli/lib/workflow-rules.mjs) and write the new digests here (ADR-0028 section 2).",
+  "version": "2026-12-27.1",
+  "files": {
+    "cli/lib/workflow-rules.mjs": "334364d65a65ff7f7a61d3465b2184cc05bfcf7009586995dc6f63bf16fe674c",
+    "cli/lib/workflow-shell.mjs": "ebc6e676c7d0601c2c1524e94e5acfa25125fa1a88f71195c3c8755528c57ffa",
+    "cli/lib/workflow-graph.mjs": "3c8e8b71faa793eb27342017905bdaa0b16d8c98181a88b34b2e3f53f288817c",
+    "cli/lib/workflow-audit.mjs": "66cd98bf7353ecc1470e9c31b2117946e8d22bd9ade4423880c289def0dc425f",
+    "cli/lib/finding-key.mjs": "31bfe9976beb67449d582535cad44a1796d60dae48875fc1b5a240e8fe96a407",
+    "cli/lib/unsafe-chars.mjs": "a0a8ec99a0ba91e8fc53f1bc0aa7da6c2feb5abd46047db6b40c452905602fa0",
+    "app/lib/github-app/workflow-scan-core.mjs": "43743dfdc3d72797b4bea2f803a2d12cd710203a0eda1c89350009c27796accf",
+    "app/lib/github-app/workflow-shapes.mjs": "a991a658ce6dce9691c54b614dd6a20e1acd1f3b519bc1b30a090b73ebea8d5d"
+  }
+}

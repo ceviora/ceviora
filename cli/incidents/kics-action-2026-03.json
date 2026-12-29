@@ -1,0 +1,65 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "kics-action-2026-03",
+  "title": "Checkmarx/kics-github-action compromise (March 2026)",
+  "kind": "action",
+  "drill": false,
+  "period": {
+    "start": "2026-03-23T00:00:00Z",
+    "end": "2026-03-23T18:00:00Z"
+  },
+  "match": {
+    "action": {
+      "repo": "Checkmarx/kics-github-action",
+      "mutableRefsAffected": true
+    }
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new runs of the workflows the card lists until the action is pinned or removed."
+    },
+    {
+      "text": "Pin Checkmarx/kics-github-action to the commit of v2.2.3 (5452991e26981bafd49ea1b871c116e49b27fdb7), or remove it, in every workflow the card lists."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://checkmarx.com/blog/ongoing-security-updates/",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/Checkmarx/kics-github-action/issues/152",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: Checkmarx gives 12:58 to 16:50 UTC on March 23, 2026, and says on the same page that the start is still being examined. The definition starts at 00:00 UTC and has a margin at the end.",
+    "match.action.mutableRefsAffected: Checkmarx says that every tag of that time and the main branch were affected.",
+    "match.action.maliciousShas is absent: Checkmarx does not publish the commit. A run pinned to a commit SHA is reported as safe, so check that the SHA is not one that was read from a moved tag.",
+    "Checkmarx/ast-github-action was compromised in the same period, but the affected references are not clearly published. This definition does not match it.",
+    "variants.readsRunnerMemory is true because the report in the issue, written by a user, says so. Checkmarx says that the code was designed to take environment variables and secrets, and does not speak of the memory of the runner.",
+    "variants.wiper is false because no source used here reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself.",
+    "A commit SHA fixes the action, not the Docker image it starts. In v2.1.20 and earlier the image is named by a tag that can be moved; v2.2.3 names its images by digest.",
+    "Images of KICS were compromised on April 22, 2026. A run pinned to a commit of v2.1.20 or earlier is reported as safe here, and has to be checked for that day."
+  ]
+}

@@ -1,0 +1,182 @@
+name: Publish CLI
+
+# Publishes @ceviora/cli to npm when a GitHub Release (not a prerelease) is published for a tag named cli-v<version>.
+# No npm token is stored: npm Trusted Publishing (OIDC) authenticates the publish and --provenance records where the package
+# was built. The tarball is built once, in a job that installs only esbuild and yaml (no install scripts; their versions are
+# read from package.json; scripts/check-cli-build-deps.mjs checks them and every installed package against pnpm-lock.yaml). The same bytes are checked by scripts/check-cli-tarball.mjs
+# (allowed files, bins start, no partial incident definitions; the build job without the fetch count, which needs typescript, and
+# the test job with it, after pnpm install), tested, and published: the sha512 is checked before each
+# step that uses them. Run by hand (workflow_dispatch), it builds and tests but never publishes.
+# Setup that lives outside this file (see docs/runbooks/cli-publish.md): the npm package's Trusted Publisher entry for this
+# repository, this workflow file and the environment npm-publish, and a required reviewer on that environment.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the tarball
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.event.release.tag_name, 'cli-v') && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      integrity: ${{ steps.pack.outputs.integrity }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: The tag matches cli/package.json
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(node -p "require('./cli/package.json').version")"
+          test "$TAG" = "cli-v${version}"
+
+      - name: Build in a minimal tree (only esbuild and yaml, no install scripts)
+        run: |
+          set -euo pipefail
+          b="$RUNNER_TEMP/build"
+          mkdir -p "$b/scripts"
+          cp -r cli "$b/cli"
+          cp scripts/build-cli.mjs "$b/scripts/"
+          # the exact versions of the repository's package.json (a range is refused)
+          versions="$(node "$GITHUB_WORKSPACE/scripts/check-cli-build-deps.mjs" --versions "$GITHUB_WORKSPACE/package.json")"
+          read -r esbuild yaml <<< "$versions"
+          printf '{"private":true,"dependencies":{"esbuild":"%s","yaml":"%s"}}\n' "$esbuild" "$yaml" > "$b/package.json"
+          cd "$b"
+          npm install --ignore-scripts --no-audit --no-fund
+          # every package npm installed (the platform packages of esbuild included) must be in pnpm-lock.yaml with the same integrity
+          node "$GITHUB_WORKSPACE/scripts/check-cli-build-deps.mjs" "$GITHUB_WORKSPACE/package.json" "$GITHUB_WORKSPACE/pnpm-lock.yaml" "$b/package-lock.json"
+          node scripts/build-cli.mjs
+
+      - name: Pack once; this exact tarball is what gets published
+        id: pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          (cd "$RUNNER_TEMP/build/cli" && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack")
+          set -- "$RUNNER_TEMP"/pack/*.tgz
+          # no typescript is installed in this job: the fetch count is made in the test job, after pnpm install
+          node scripts/check-cli-tarball.mjs --no-fetch-count "$1"
+          integrity="sha512-$(openssl dgst -sha512 -binary "$1" | base64 -w0)"
+          echo "integrity=${integrity}" >> "$GITHUB_OUTPUT"
+          echo "tarball: $(basename "$1")" >> "$GITHUB_STEP_SUMMARY"
+          echo "integrity: \`${integrity}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the tarball
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/pack/*.tgz
+          if-no-files-found: error
+
+  test:
+    name: Test the CLI
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Download the tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cli-tarball
+          path: pack
+
+      - name: The tarball is the one that was built
+        env:
+          EXPECTED: ${{ needs.build.outputs.integrity }}
+        run: |
+          set -- pack/*.tgz
+          test "sha512-$(openssl dgst -sha512 -binary "$1" | base64 -w0)" = "$EXPECTED"
+
+      - name: Install dependencies (no install scripts)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Check the tarball (allowed files, bins start, no partial incident definitions, the fetch count)
+        run: |
+          set -- ./pack/*.tgz
+          node scripts/check-cli-tarball.mjs "$1"
+
+      - name: Generate the Prisma client
+        run: pnpm db:generate
+
+      - name: CLI tests
+        run: pnpm exec vitest run tests/unit/cli
+
+  publish:
+    name: Publish to npm
+    needs: [build, test]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write # OIDC: npm Trusted Publishing and the provenance statement
+    steps:
+      - name: Checkout (for the check scripts)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Download the tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cli-tarball
+          path: pack
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26.15.1' # its bundled npm (11.21) is newer than 11.5.1, which Trusted Publishing needs
+          registry-url: https://registry.npmjs.org
+
+      - name: Check the hash, then publish with provenance
+        env:
+          EXPECTED: ${{ needs.build.outputs.integrity }}
+        run: |
+          set -euo pipefail
+          node scripts/check-cli-build-deps.mjs --check-npm "$(npm --version)"
+          # The step runs outside the checkout, so a project .npmrc (another registry, a proxy, a token line) is not read;
+          # a checkout that has one is stopped. --registry guards against the user and global settings.
+          test ! -e "$GITHUB_WORKSPACE/.npmrc"
+          test ! -L "$GITHUB_WORKSPACE/.npmrc"
+          set -- pack/*.tgz
+          [ "$#" -eq 1 ]
+          test "sha512-$(openssl dgst -sha512 -binary "$1" | base64 -w0)" = "$EXPECTED"
+          dir="$(mktemp -d "$RUNNER_TEMP/publish.XXXXXX")"
+          cp "$1" "$dir/cli.tgz"
+          cd "$dir"
+          tgz=cli.tgz
+          test "sha512-$(openssl dgst -sha512 -binary "./$tgz" | base64 -w0)" = "$EXPECTED"
+          # "./" makes npm read a file; a bare name would be read as a GitHub shorthand
+          npm publish "./$tgz" --registry https://registry.npmjs.org/ --provenance --access public --ignore-scripts

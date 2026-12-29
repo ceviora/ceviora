@@ -1,0 +1,63 @@
+{
+  "name": "@ceviora/cli",
+  "version": "0.0.1",
+  "description": "Find which CI secrets to rotate after a compromised npm package or GitHub Action. Also audits GitHub Actions workflows, scans for committed secrets and checks lockfiles.",
+  "keywords": [
+    "supply-chain-security",
+    "github-actions",
+    "secret-rotation",
+    "incident-response",
+    "secret-scanning",
+    "compromised-packages",
+    "lockfile",
+    "npm-security",
+    "ci-security",
+    "osv",
+    "sarif",
+    "devsecops",
+    "cli"
+  ],
+  "homepage": "https://github.com/ceviora/ceviora#readme",
+  "bugs": {
+    "url": "https://github.com/ceviora/ceviora/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ceviora/ceviora.git",
+    "directory": "cli"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.15.1 || >=27.0.0"
+  },
+  "bin": {
+    "ceviora-check": "bin/ceviora-check.mjs",
+    "ceviora-issues": "bin/ceviora-issues.mjs",
+    "ceviora-workflows": "dist/ceviora-workflows.mjs",
+    "ceviora-credentials": "bin/ceviora-credentials.mjs",
+    "ceviora-vendors": "bin/ceviora-vendors.mjs",
+    "ceviora-replay": "dist/ceviora-replay.mjs"
+  },
+  "files": [
+    "bin",
+    "!bin/ceviora-workflows.mjs",
+    "!bin/ceviora-replay.mjs",
+    "ceviora-check.mjs",
+    "lib",
+    "!lib/workflow-audit.mjs",
+    "!lib/workflow-rules.mjs",
+    "!lib/workflow-graph.mjs",
+    "!lib/workflow-shell.mjs",
+    "!lib/replay-*.mjs",
+    "incidents",
+    "dist",
+    "LICENSE*",
+    "README.md"
+  ],
+  "dependencies": {},
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

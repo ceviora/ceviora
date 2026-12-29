@@ -1,0 +1,126 @@
+[English](./README.md) | 日本語
+
+# Ceviora
+
+**侵害された依存パッケージや GitHub Actions のアクションの影響を調べ、ローテーションすべきシークレットを洗い出します。**
+
+影響を受けた実行とそこで使われていたシークレットを GitHub Actions の実行履歴から一覧にします。オープンソース（MIT ライセンス）でアカウント登録は不要です。
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![CI](https://github.com/ceviora/ceviora/actions/workflows/ci.yml/badge.svg)](https://github.com/ceviora/ceviora/actions/workflows/ci.yml)
+
+## 試す
+
+[Node.js](https://nodejs.org/) 22・24・26（各系列の最新版）のいずれかを用意して空のディレクトリで実行します。
+
+```sh
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.1.0 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+```
+
+架空のリポジトリを調べた結果が表示されます。トークンは不要で、何も送信しません。
+
+サンプルデータ入りのダッシュボードも試せます。Git と Docker が必要です（Linux で動作確認済み。macOS と WSL は未確認）。
+
+```sh
+git clone https://github.com/ceviora/ceviora && cd ceviora && ./ceviora demo
+```
+
+![デモの概要画面。プロジェクトごとに、侵害された依存と必要な対応が表示される](./docs/images/overview.ja.png)
+
+Chrome・Edge・Firefox で開いてください。Safari では `http://localhost` のログインが維持されないことがあります。デモの停止は `./ceviora demo --stop`、再開は `./ceviora demo`、削除は `./ceviora demo --reset` です。
+
+## 機能
+
+| 用途                                                      | コマンド / 画面       | サーバー |
+| --------------------------------------------------------- | --------------------- | -------- |
+| 侵害後にローテーションすべきシークレットの洗い出し        | `ceviora-replay`      | 不要     |
+| ワークフローの危険な設定の検出                            | `ceviora-workflows`   | 不要     |
+| リポジトリにコミットされたシークレットの検出              | `ceviora-credentials` | 不要     |
+| 侵害が判明している依存パッケージの検出（CI を失敗させる） | `ceviora-check`       | 必要     |
+| SaaS ベンダーの侵害通知（既定は無効。設定が必要）         | ダッシュボード        | 必要     |
+
+## 自分のリポジトリで使う
+
+CLI をインストールしたディレクトリで実行します。
+
+```sh
+./ceviora-cli/node_modules/.bin/ceviora-workflows --dir /path/to/repo/.github/workflows
+./ceviora-cli/node_modules/.bin/ceviora-credentials --path /path/to/repo
+```
+
+どちらもローカルで動作し、外部には何も送信しません。
+
+侵害が起きたら `ceviora-replay` で次のような一覧を作成します。
+
+<details>
+<summary>出力例（抜粋）</summary>
+
+```text
+Runs: 3 collected, 2 affected, 0 to check by hand
+  [affected] run 1001 .github/workflows/build.yml (push) aaaaaaaaaa 2025-03-14T10:00:00.000Z
+      job build: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+  [affected] run 1002 .github/workflows/release.yml (push) aaaaaaaaaa 2025-03-15T09:30:00.000Z
+      job publish: NPM_TOKEN
+
+Secrets in scope, referenced (certain): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, NPM_TOKEN
+Secrets in scope, could have been read (upper bound): DOCS_TOKEN
+
+Revoke, in this order (nothing is revoked automatically):
+  1. Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache.
+  2. Pin the action to a commit SHA you have checked, or remove it, in every workflow the card lists.
+  3. Revoke npm publish and automation tokens of the accounts that ran affected jobs. https://docs.npmjs.com/revoking-access-tokens
+
+Check that it is done:
+  - secret AWS_ACCESS_KEY_ID (certain): rotated 2025-03-17T08:00:00.000Z
+  - secret AWS_SECRET_ACCESS_KEY (certain): rotated 2025-03-17T08:00:00.000Z
+  - secret NPM_TOKEN (certain): NOT rotated since 2024-11-02T08:00:00.000Z
+  - secret DOCS_TOKEN (possible): NOT rotated since 2024-11-02T08:00:00.000Z
+```
+
+</details>
+
+作成手順は[侵害が起きたときの対応](./docs/after-a-breach.ja.md)、CI への組み込みは [CLI ガイド](./cli/docs/guide.ja.md#github-actions-の例)を参照してください。
+
+## サーバーを立てる
+
+クローンしたディレクトリで実行します（Docker が必要）。
+
+```sh
+./ceviora setup
+```
+
+質問に日本語か英語で答えるとサーバーが起動します。ログインしてチーム・プロジェクト・トークンを作成したら [CI で](./cli/docs/guide.ja.md#github-actions-の例) `ceviora-check` を実行します。
+
+脆弱性データの初回ダウンロード（3 時間以上かかる見込み）が完了するまで照合結果は `stale` になります。CI で使うには、サーバーに CI のランナーから届く https のアドレスが必要です。システム要件・更新・バックアップは[サーバーガイド](./docs/docker.ja.md)を参照してください。
+
+起動・停止・再開は同じディレクトリで行います。
+
+| 操作                 | コマンド                                     |
+| -------------------- | -------------------------------------------- |
+| 初回の起動           | `./ceviora setup`                            |
+| 停止（データは残る） | `docker compose -f docker-compose.yml down`  |
+| 再開                 | `docker compose -f docker-compose.yml up -d` |
+
+`./ceviora setup` を実行するのは初回だけです。`.env` を変更したときは再開のコマンドで反映します。ただしデータベースのパスワードは変更しないでください（接続できなくなります）。動かしたままコンピューターを再起動した場合は Docker が起動すると自動で再開します。
+
+Ceviora 自体を開発する場合は次のコマンドから始めます。
+
+```sh
+pnpm install
+```
+
+続きは[開発ガイド](./docs/development.ja.md)にあります。
+
+## 注意点
+
+- 一覧に載るのは読み取られた可能性のあるシークレットです。漏えいの証明にはならず、ローテーションも自動では行いません。
+- 侵害されたパッケージを検出できるのは [OSV](https://osv.dev/) に登録された後です。アクションの侵害は自動では検出できず、新しい事案には[定義ファイル](./docs/after-a-breach.ja.md)の作成が必要です。
+- ダッシュボードのログインは 2 要素認証に未対応です。VPN や認証付きプロキシを前段に置かずにインターネットへ公開しないでください。
+
+その他は[既知の制限](./docs/limitations.ja.md)にあります。
+
+## ドキュメント
+
+- [CLI ガイド](./cli/docs/guide.ja.md)・[サーバーガイド](./docs/docker.ja.md)・[運用者向けプライバシー情報](./docs/operator-privacy.ja.md)・[設計記録](./docs/adr/)
+- [コントリビューションガイド](./CONTRIBUTING.ja.md)・[脆弱性の報告](./SECURITY.ja.md)・[変更履歴](./CHANGELOG.md)
+- ライセンス: [MIT](./LICENSE)・[サードパーティのライセンス表示](./THIRD_PARTY_NOTICES.md)。名称とロゴは[商標](./TRADEMARK.ja.md)です。

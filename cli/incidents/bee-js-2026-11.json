@@ -1,0 +1,73 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "bee-js-2026-11",
+  "title": "@ethersphere/bee-js 13.3.0 compromise (November 2026)",
+  "kind": "npm-campaign",
+  "drill": false,
+  "period": {
+    "start": "2026-11-09T00:00:00Z",
+    "end": "2026-11-10T00:00:00Z"
+  },
+  "match": {
+    "npm": ["@ethersphere/bee-js@13.3.0"]
+  },
+  "variants": {
+    "readsRunnerMemory": false,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
+    },
+    {
+      "text": "Pin @ethersphere/bee-js to 13.2.0 and rebuild the lockfile and the CI cache."
+    },
+    {
+      "text": "Move the funds of any wallet that was on an affected machine."
+    },
+    {
+      "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."
+    },
+    {
+      "text": "Before you revoke a GitHub token, look for a program named gh-token-monitor on the machines that installed an affected version, and stop and remove it. In other incidents of 2026 it was written to act when the token it had stolen stops working; no source used here says that it is part of this one."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/ethersphere/bee-js/security/advisories/GHSA-9f32-98m9-4jx3",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/ethersphere/bee-js/issues/1295",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://osv.dev/vulnerability/MAL-2026-18773",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the maintainers give 00:09 to about 01:25 UTC on November 9, 2026. The rest of the day is a margin for mirrors and caches.",
+    "The version ran a script it fetched from a server, which could differ for each victim: no sign of an attack is no proof that there was none.",
+    "The release 0.56.2 of the application Swarm Desktop was compromised too. This definition does not match it.",
+    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "variants.wiper is false because no source used here reports a wipe.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["GHSA-9f32-98m9-4jx3", "MAL-2026-18773"]
+}

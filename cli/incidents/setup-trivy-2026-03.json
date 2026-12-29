@@ -1,0 +1,66 @@
+{
+  "schema": "ceviora-incident/1",
+  "id": "setup-trivy-2026-03",
+  "title": "aquasecurity/setup-trivy compromise (CVE-2026-33634, March 2026)",
+  "kind": "action",
+  "drill": false,
+  "period": {
+    "start": "2026-03-19T17:00:00Z",
+    "end": "2026-03-19T22:00:00Z"
+  },
+  "match": {
+    "action": {
+      "repo": "aquasecurity/setup-trivy",
+      "mutableRefsAffected": true
+    }
+  },
+  "variants": {
+    "readsRunnerMemory": true,
+    "wiper": false,
+    "selfPropagating": false
+  },
+  "steps": [
+    {
+      "text": "Stop new runs of the workflows the card lists until the action is pinned or removed."
+    },
+    {
+      "text": "Pin aquasecurity/setup-trivy to the commit of the recreated v0.2.6 (3fb12ec12f41e471780db15c232d5dd185dcb514), or remove it, in every workflow the card lists."
+    },
+    {
+      "text": "Look for a repository named tpcp-docs under your accounts and organizations: the malware uploads stolen data there when its own server cannot be reached."
+    },
+    {
+      "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
+      "link": "https://docs.npmjs.com/revoking-access-tokens"
+    },
+    {
+      "text": "Revoke GitHub personal access tokens, OAuth and GitHub App credentials, deploy keys and SSH keys that were available to the affected jobs.",
+      "link": "https://github.com/settings/tokens"
+    },
+    {
+      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+    },
+    {
+      "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23",
+      "retrievedAt": "2026-12-28"
+    },
+    {
+      "url": "https://github.com/aquasecurity/trivy/discussions/10425",
+      "retrievedAt": "2026-12-28"
+    }
+  ],
+  "unverified": [
+    "period: the advisory gives about 17:43 UTC to about 21:44 UTC on March 19, 2026. The end here has a margin of 16 minutes. The start is given as \"about\", so the definition starts at 17:00 UTC.",
+    "match.action.mutableRefsAffected: the advisory says that all seven tags (v0.2.0 to v0.2.6) were replaced. This definition reports every tag and branch in the period.",
+    "match.action.maliciousShas is absent: the maintainers publish no complete list of the malicious commits of their own. A run pinned to a commit SHA is reported as safe, so check that the SHA is not one that was read from a moved tag.",
+    "A composite action that calls setup-trivy, as aquasecurity/trivy-action does, is seen when its action.yml could be read; otherwise the run is listed to check by hand. Run the card with trivy-action-2026-03 too.",
+    "The trivy binary 0.69.4 and the images 0.69.4, 0.69.5 and 0.69.6 were malicious too. This definition does not match them: search the run logs for the trivy version.",
+    "variants.selfPropagating is false because no source says that it spreads by itself."
+  ],
+  "advisories": ["GHSA-69fq-xp46-6x23", "CVE-2026-33634"]
+}

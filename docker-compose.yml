@@ -1,0 +1,355 @@
+# The project name keeps this stack apart from the dev compose, which has no name on purpose (a worktree must not be
+# able to operate the running dev project by name). The volumes are named explicitly so that the data never depends on
+# the project name or on the directory this file is run from (docs/docker.md, "Project names and volumes").
+name: ceviora-prod
+
+# Shared by app and worker (the same image, the same runtime role and Redis). The worker reads no JWT value
+# (checked on the dist/worker.js bundle), so those stay in auth-env, which only app gets.
+x-runtime-env: &runtime-env
+  NODE_ENV: production
+  # Login password checks (bcrypt) in flight at once in one process; a login over it gets a 503 (ADR-0027 section 3).
+  # The code default is 8; here 4 shortens the queue in front of the bcrypt worker threads (bcrypt itself runs off
+  # the event loop in PASSWORD_HASH_THREADS threads, so this bounds the wait, not an event-loop stall)
+  LOGIN_PASSWORD_CHECK_CONCURRENCY: ${LOGIN_PASSWORD_CHECK_CONCURRENCY:-4}
+  # Worker threads that run bcrypt for those checks, off the event loop (1 to 8). Empty: CPUs minus one, from 1 to 4
+  PASSWORD_HASH_THREADS: ${PASSWORD_HASH_THREADS:-}
+  # Password changes (a signed-in user) running their bcrypt at once in one process; over it a 503 (1 to 16, empty: 2)
+  PASSWORD_CHANGE_CONCURRENCY: ${PASSWORD_CHANGE_CONCURRENCY:-}
+  # The runtime role (DML only), neither POSTGRES_USER (the bootstrap superuser) nor ceviora_migrate (owner, DDL)
+  DATABASE_URL: postgresql://ceviora_app:${CEVIORA_APP_DB_PASSWORD:?set CEVIORA_APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+  # No password in the URL: a password with / # ? % would break URL parsing. resolveRedisConnection() uses REDIS_PASSWORD
+  # when the URL carries none.
+  REDIS_URL: redis://redis:6379
+  # Every Redis client resolves its connection in lib/config/redis.config.ts: REDIS_URL takes precedence, and
+  # REDIS_HOST / REDIS_PORT / REDIS_PASSWORD must agree with it (a mismatch logs a warning and the URL wins)
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+  # An https URL for the RSS crawler's User-Agent (docs/runbooks/rss-crawler.md). Empty = no URL in the User-Agent.
+  CEVIORA_CONTACT_URL: ${CEVIORA_CONTACT_URL:-}
+  # SaaS vendor incidents (ADR-0024 pillar 2): the job switch, off unless exactly `true`. The worker runs the job; the
+  # app and the worker get the same value so that code reading it on either side agrees. The feed fetch switch
+  # (VENDOR_INCIDENT_FETCH_ENABLED) is deliberately not passed (it stays off). The DNS rebinding pin of safeOutboundFetch is in
+  # (lib/security/outbound-url.ts); passing the switch here is a separate change, after each vendor's terms are checked.
+  VENDOR_INCIDENT_JOB_ENABLED: ${VENDOR_INCIDENT_JOB_ENABLED:-false}
+  # The origin the links in mails and notifications point to (lib/config/app-url.ts). Required: without it no invitation
+  # is sent and the links are left out of the other mails. An https origin such as https://app.example.com.
+  APP_URL: ${APP_URL:?set APP_URL to the origin the app is opened at, for example https://app.example.com}
+  # Mail (app/lib/services/email.ts). In production no mail is sent without SMTP_HOST; both services send mail. Empty =
+  # unset (SMTP_PORT 587, SMTP_SECURE true only for port 465, EMAIL_FROM the code default). Outside development and
+  # test a port other than 465 needs STARTTLS: a relay that does not offer it is not sent to.
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_SECURE: ${SMTP_SECURE:-}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  # Supply-chain jobs (ADR-0023). Each is off unless exactly `true`. The worker runs the jobs and the app reads the
+  # token switch; both get the same value so that the code on either side agrees (change .env, then recreate both).
+  OSV_SYNC_ENABLED: ${OSV_SYNC_ENABLED:-false}
+  # The ecosystems the sync mirrors (ADR-0032; empty = npm). The worker syncs them and the app lists them on the admin
+  # screen, so both get the same value
+  OSV_SYNC_ECOSYSTEMS: ${OSV_SYNC_ECOSYSTEMS:-}
+  SUPPLY_CHAIN_TOKEN_ISSUE_ENABLED: ${SUPPLY_CHAIN_TOKEN_ISSUE_ENABLED:-false}
+  SUPPLY_CHAIN_RETENTION_ENABLED: ${SUPPLY_CHAIN_RETENTION_ENABLED:-false}
+  SUPPLY_CHAIN_REMATCH_ENABLED: ${SUPPLY_CHAIN_REMATCH_ENABLED:-false}
+  SUPPLY_CHAIN_FINDING_NOTIFY_ENABLED: ${SUPPLY_CHAIN_FINDING_NOTIFY_ENABLED:-false}
+  SUPPLY_CHAIN_FINDING_NOTIFY_SINCE: ${SUPPLY_CHAIN_FINDING_NOTIFY_SINCE:-}
+  # The stop switch of the supply-chain notifications (suspicious submissions and findings). Both services read it, so
+  # here `off` stops the app queueing them and the worker delivering and sweeping them. The rows stay; turned on again,
+  # the sweep delivers the suspicious ones younger than 24 hours and closes older ones as expired
+  # (docs/runbooks/supply-chain-notify-dlq.md). Empty = on (the code default)
+  SUPPLY_CHAIN_NOTIFY_QUEUE: ${SUPPLY_CHAIN_NOTIFY_QUEUE:-}
+  # Slack and webhook notifications from the outbox (ADR-0031 section 4). Default off; only the exact value true turns it on.
+  EXTERNAL_NOTIFY_ENABLED: ${EXTERNAL_NOTIFY_ENABLED:-false}
+  # GitHub App (ADR-0026): the switch and the App id, read on both sides. The App's private key
+  # (GITHUB_APP_PRIVATE_KEY_FILE) is the worker's alone; the web-side secrets are the app's alone (x-github-app-web-env).
+  GITHUB_APP_SYNC_ENABLED: ${GITHUB_APP_SYNC_ENABLED:-false}
+  GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+  # Stage 2 (ADR-0028): the workflow inspection. Off unless exactly `true`; see the conditions in the ADR before turning it on.
+  GITHUB_APP_WORKFLOW_SCAN_ENABLED: ${GITHUB_APP_WORKFLOW_SCAN_ENABLED:-false}
+  # Retention jobs of the worker (each deletes rows; off unless exactly `true`) and the periods of the audit log job
+  # (empty = the code default). AUDIT_LOG_RETENTION_ENABLED also switches the removal of the link between a confirmation
+  # and the person who made it, after AUDIT_LOG_SECURITY_RETENTION_DAYS
+  AUDIT_LOG_RETENTION_ENABLED: ${AUDIT_LOG_RETENTION_ENABLED:-false}
+  CONTACT_DATA_RETENTION_ENABLED: ${CONTACT_DATA_RETENTION_ENABLED:-false}
+  SESSION_RETENTION_ENABLED: ${SESSION_RETENTION_ENABLED:-false}
+  USER_NOTIFICATION_RETENTION_ENABLED: ${USER_NOTIFICATION_RETENTION_ENABLED:-false}
+  AUDIT_LOG_RETENTION_DAYS: ${AUDIT_LOG_RETENTION_DAYS:-}
+  AUDIT_LOG_SECURITY_RETENTION_DAYS: ${AUDIT_LOG_SECURITY_RETENTION_DAYS:-}
+  # Crawler metrics (either one turns them on)
+  ENABLE_METRICS: ${ENABLE_METRICS:-false}
+  CRAWLER_METRICS_ENABLED: ${CRAWLER_METRICS_ENABLED:-false}
+  # Database timeouts in ms (empty = the code default; see .env.example)
+  DATABASE_STATEMENT_TIMEOUT_MS: ${DATABASE_STATEMENT_TIMEOUT_MS:-}
+  DATABASE_IDLE_TX_TIMEOUT_MS: ${DATABASE_IDLE_TX_TIMEOUT_MS:-}
+  DATABASE_API_STATEMENT_TIMEOUT_MS: ${DATABASE_API_STATEMENT_TIMEOUT_MS:-}
+  DATABASE_LOCK_TIMEOUT_MS: ${DATABASE_LOCK_TIMEOUT_MS:-}
+
+# GitHub App, web side (ADR-0026 section 5): the install flow and the webhook. Only app gets these.
+x-github-app-web-env: &github-app-web-env
+  GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
+  GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:-}
+  GITHUB_APP_CLIENT_SECRET: ${GITHUB_APP_CLIENT_SECRET:-}
+  GITHUB_APP_WEBHOOK_SECRET: ${GITHUB_APP_WEBHOOK_SECRET:-}
+  GITHUB_APP_WEBHOOK_SECRET_PREVIOUS: ${GITHUB_APP_WEBHOOK_SECRET_PREVIOUS:-}
+  GITHUB_APP_WEBHOOK_SECRET_PREVIOUS_EXPIRES_AT: ${GITHUB_APP_WEBHOOK_SECRET_PREVIOUS_EXPIRES_AT:-}
+
+x-auth-env: &auth-env
+  JWT_SECRET: ${JWT_SECRET}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+  # RS256 (docs/adr/0022-jwt-rs256-signing.md): mount the RSA private key and point JWT_PRIVATE_KEY_FILE at it; while
+  # JWT_SECRET is also set, HS256 tokens issued before the switch stay valid. Empty = HS256 with JWT_SECRET.
+  JWT_PRIVATE_KEY_FILE: ${JWT_PRIVATE_KEY_FILE:-}
+  JWT_PREVIOUS_JWKS_FILE: ${JWT_PREVIOUS_JWKS_FILE:-}
+  JWT_KEY_ID: ${JWT_KEY_ID:-}
+
+services:
+  # PostgreSQL 16 (no extension is needed; the pgvector image is kept so that existing volumes keep their collation)
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ceviora-postgres-prod
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Read by config/postgres/init-db-prod.sql on the first start of an empty volume. Two roles (SEC-6), both required,
+      # different from each other, hex (they sit inside the DATABASE_URLs below):
+      #   ceviora_app      runtime role of the app: DML only, owns nothing, cannot run DDL
+      #   ceviora_migrate  owner of the database and its tables: used only by the one-off `migrate` service (`prisma db push`)
+      CEVIORA_APP_DB_PASSWORD: ${CEVIORA_APP_DB_PASSWORD:?set CEVIORA_APP_DB_PASSWORD}
+      CEVIORA_MIGRATE_DB_PASSWORD: ${CEVIORA_MIGRATE_DB_PASSWORD:?set CEVIORA_MIGRATE_DB_PASSWORD}
+    ports:
+      # Loopback only. The app container reaches PostgreSQL over the compose network, which assumes DATABASE_URL
+      # points at the service name `postgres` (not localhost / the published port).
+      - '127.0.0.1:35432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/postgres/init-db-prod.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}',
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  # Redis for BullMQ
+  redis:
+    image: redis:7-alpine
+    container_name: ceviora-redis-prod
+    restart: always
+    ports:
+      - '127.0.0.1:46379:6379'
+    volumes:
+      - redis_data:/data
+    # Exec form: no shell-style word splitting, so a password with a quote or a space stays one argument
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 1gb
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - '${REDIS_PASSWORD:?REDIS_PASSWORD is required}'
+    environment:
+      # redis-cli in the healthcheck authenticates with it, so the check fails when the password does not match
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli --raw ping | grep -q PONG']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # One-off schema push (`prisma db push`) as the owner role ceviora_migrate. `up` does NOT run it: on every deploy run it
+  # BEFORE the app is replaced, and rebuild its image so that it carries the schema being deployed (docs/docker.md):
+  #   docker compose -f docker-compose.yml --profile migrate build --pull --no-cache app migrate
+  #   docker compose -f docker-compose.yml up -d postgres redis
+  #   docker compose -f docker-compose.yml --profile migrate run --rm -T migrate
+  #   docker compose -f docker-compose.yml up -d
+  # The image has the schema engine baked in at build time and cannot download anything at run time.
+  migrate:
+    profiles: ['migrate']
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrate
+    container_name: ceviora-migrate-prod
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://ceviora_migrate:${CEVIORA_MIGRATE_DB_PASSWORD:?set CEVIORA_MIGRATE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+
+  # One-off operator tools (`./ceviora setup` makes the first SUPER_ADMIN with it; the password is read from standard input).
+  # Not part of `up`: it has a profile, it is built from the `tools` target of the Dockerfile and it connects as the
+  # runtime role ceviora_app (DML only). The image is never pulled, so build it first (`./ceviora setup` does, and removes it
+  # when it is done):
+  #   docker compose -f docker-compose.yml --profile tools build --pull --no-cache tools
+  # Then run it by hand:
+  #   docker compose -f docker-compose.yml --profile tools run --rm -T tools scripts/user-create.ts <email> --role SUPER_ADMIN --apply
+  tools:
+    profiles: ['tools']
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+    image: ceviora-prod-tools:local
+    pull_policy: never
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://ceviora_app:${CEVIORA_APP_DB_PASSWORD:?set CEVIORA_APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+
+  # Next.js application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ceviora-prod-runtime:local
+    container_name: ceviora-app-prod
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # Not for readiness: it keeps `up -d app` from leaving the stack without a crawler (it starts the worker too)
+      worker:
+        condition: service_started
+    environment:
+      <<: [*runtime-env, *auth-env, *github-app-web-env]
+      # The management API's write limit and the invitation limit are applied by the unified limiter, which is off
+      # unless this is `true` (the code default is off; here it is on)
+      UNIFIED_RATE_LIMITING: ${UNIFIED_RATE_LIMITING:-true}
+      # How long a rate limiter or the account lockout waits for one Redis reply (50 to 5000 ms; empty = the code default 300)
+      RATE_LIMIT_REDIS_COMMAND_TIMEOUT_MS: ${RATE_LIMIT_REDIS_COMMAND_TIMEOUT_MS:-}
+      # The CI check batches in flight per instance (default 4; only the web process reads it). With several instances,
+      # set it to floor(database budget / instances) before scaling out, and keep it well below the connection pool
+      # (DATABASE_CONNECTION_LIMIT, default 25; this compose does not pass that name, so the pool here is 25):
+      # app/lib/supply-chain/ci-check-capacity.ts. Empty = the code default
+      CI_CHECK_MAX_CONCURRENCY: ${CI_CHECK_MAX_CONCURRENCY:-}
+      # Reverse proxies in front of the app that append to X-Forwarded-For (0-10; .env.example). Only app handles
+      # requests. A client that reaches the port directly could send its own X-Forwarded-For, which is why the port is
+      # published on loopback by default (APP_PUBLISH_ADDRESS below).
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      # The language of the screens for a browser that has not chosen one (en or ja; empty or anything else = en). A
+      # person's own choice (a cookie) always wins. `./ceviora setup` writes it.
+      CEVIORA_DEFAULT_LOCALE: ${CEVIORA_DEFAULT_LOCALE:-}
+      # Socket.IO: events one socket may send per window (1 to 100000 events, default 100; 1000 to 3600000 ms, default
+      # 60000; a value out of range is ignored and logged at start)
+      WS_RATE_LIMIT_MAX_REQUESTS: ${WS_RATE_LIMIT_MAX_REQUESTS:-}
+      WS_RATE_LIMIT_WINDOW: ${WS_RATE_LIMIT_WINDOW:-}
+      # The bearer token Prometheus presents to /api/metrics (at least 32 characters; empty = only an ADMIN session)
+      METRICS_SCRAPE_TOKEN: ${METRICS_SCRAPE_TOKEN:-}
+      METRICS_SCRAPE_TOKEN_PREVIOUS: ${METRICS_SCRAPE_TOKEN_PREVIOUS:-}
+      METRICS_SCRAPE_TOKEN_PREVIOUS_EXPIRES_AT: ${METRICS_SCRAPE_TOKEN_PREVIOUS_EXPIRES_AT:-}
+      # The crawler (the RSS scheduler and worker) runs in the worker service, off the API / Socket.IO event loop
+      # (docs/docker.md). Without the worker service, nothing crawls: remove these two lines to run it here instead.
+      ENABLE_CRAWLER_WORKER: 'false'
+      ENABLE_SCHEDULER: 'false'
+    ports:
+      # The address the port is published on. The default is loopback: a reverse proxy on this host reaches it as it is.
+      # To let a proxy on another host in, set APP_PUBLISH_ADDRESS to the address of the interface that only that proxy
+      # can reach. With 0.0.0.0 a client that connects to the port directly can send its own X-Forwarded-For, and Docker's
+      # published ports do not pass through ufw.
+      - '${APP_PUBLISH_ADDRESS:-127.0.0.1}:33000:33000'
+    healthcheck:
+      # the runtime image has no curl; use node like the Dockerfile HEALTHCHECK
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:33000/api/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  # Background workers (crawler scheduler + worker, OSV sync, notifications, retention): the same image as app with
+  # `node dist/worker.js`; there is no `build:` here, so build app first (step 2 of
+  # docs/docker.md, with --pull --no-cache). No HTTP: the healthcheck reads the heartbeat file that
+  # the worker touches every 15 s (dist/worker-healthcheck.js).
+  worker:
+    image: ceviora-prod-runtime:local
+    # never pull: the image is the one `app` builds (a missing image must fail, not be fetched from a registry)
+    pull_policy: never
+    container_name: ceviora-worker-prod
+    restart: always
+    command: ['node', 'dist/worker.js']
+    # let a running RSS job and the BullMQ workers finish (the default 10 s kills them mid-job)
+    stop_grace_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *runtime-env
+      # The GitHub App's private key: a path inside this container (mount the file read-only into the worker). server.ts
+      # refuses to start when the web process can see it, so it is never in runtime-env.
+      GITHUB_APP_PRIVATE_KEY_FILE: ${GITHUB_APP_PRIVATE_KEY_FILE:-}
+      # Opt-in poll for an environment no webhook reaches (ADR-0026 section 3): milliseconds, 60000 to 86400000, empty = off.
+      GITHUB_APP_POLL_INTERVAL_MS: ${GITHUB_APP_POLL_INTERVAL_MS:-}
+    healthcheck:
+      test: ['CMD', 'node', 'dist/worker-healthcheck.js']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+volumes:
+  postgres_data:
+    driver: local
+    # Required, so that the data never silently moves to a new empty volume: a new host sets ceviora-prod_postgres_data;
+    # a host that deployed this file before the project name existed sets its existing volume (`docker volume ls`).
+    name: ${CEVIORA_PROD_POSTGRES_VOLUME:?set CEVIORA_PROD_POSTGRES_VOLUME}
+  redis_data:
+    driver: local
+    name: ${CEVIORA_PROD_REDIS_VOLUME:?set CEVIORA_PROD_REDIS_VOLUME}
+
+networks:
+  default:
+    name: ceviora-network-prod
+    driver: bridge

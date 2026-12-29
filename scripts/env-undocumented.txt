@@ -1,0 +1,40 @@
+# Settings the server or the app container reads that are in neither .env.example nor docker-compose.yml, each with a class
+# and a reason. tests/unit/config/env-names-classified.test.ts keeps this list true: a name the code reads must be in
+# .env.example, in a compose file, or here; an entry that is no longer read, or that has been documented since, fails.
+# One entry per line: <NAME><TAB><class><TAB><reason>. Blank lines and # comments are ignored.
+#
+# Classes:
+#   tuning       an operator may set it; the code default is the intended value, so it is not shown in .env.example.
+#                The compose files do not pass it to the app or worker containers: changing it there needs a compose
+#                override (a name an operator is told to set is passed by compose instead, and is not listed here)
+#   platform     set by the runtime or the platform (Node.js, the container), not by us
+#   local        for a run outside the compose stack (dev scripts, a manual start); compose has no use for it
+#   internal     written by our own code for another part of it; nobody sets it
+#   test         read by the code only to let a test change a value
+#   alternative  another way to give a setting that .env.example and compose document in its main form
+API_DOCS_ENABLED	tuning	the API documentation is served in production only when this is true; off is the intended default (app/api/_lib/docs/openapi.ts)
+BASE_PORT_OFFSET	local	moves the published ports of the dev scripts (default 30000); a container listens on fixed ports (lib/config/redis.config.ts)
+BIND_HOST	local	the custom server listens on all interfaces unless set; the dev auth bypass needs loopback (server.ts)
+CEVIORA_BIND_LOOPBACK	internal	server.ts writes it from BIND_HOST for the dev auth bypass to read; nobody sets it
+CEVIORA_DEMO_MODE	internal	docker-compose.demo.yml alone sets it to sample-data-demo so that the screens say this is the sample-data demo; no other compose file passes it, so a production install keeps its warnings (app/lib/demo-mode.ts)
+CI_CHECK_STATEMENT_TIMEOUT_MS	tuning	the statement timeout of the CI check (default 10 s; app/lib/supply-chain/check-service.ts)
+DATABASE_CONNECTION_LIMIT	tuning	the pool size of the app client (app/lib/prisma.ts); the default is sized for one instance
+DATABASE_CONNECTION_TIMEOUT	tuning	the connection timeout of the app client (app/lib/prisma.ts)
+DATABASE_POOL_TIMEOUT	tuning	how long a request waits for a pooled connection (app/lib/prisma.ts)
+EXTERNAL_NOTIFY_SWEEP_MAX	tuning	how many outbox rows one sweep enqueues (app/lib/notifications/external-notify-config.ts)
+GITHUB_WEBHOOK_MAX_CONCURRENCY	tuning	GitHub webhooks handled at once per instance (app/lib/github/webhook-capacity.ts)
+HOSTNAME	platform	the host name Node.js and the container set; read only to label a log line (app/lib/monitoring/isomorphic-logger.ts)
+JWT_AUDIENCE	tuning	the audience claim of an access token (default ceviora-users; app/api/_lib/auth/token-claims.ts)
+JWT_EXPIRES_IN	tuning	the access token lifetime (default 15 minutes; ADR-0027 section 4)
+JWT_ISSUER	tuning	the issuer claim of an access token (default ceviora; app/api/_lib/auth/token-claims.ts)
+JWT_PRIVATE_KEY	alternative	the RSA key as PEM text; JWT_PRIVATE_KEY_FILE, which docker-compose.yml passes, is the documented form
+MAX_WS_CONNECTIONS_PER_USER	tuning	Socket.IO connections one user may hold (lib/config/socket-limits.ts)
+NODE_TLS_REJECT_UNAUTHORIZED	platform	a Node.js variable; the server refuses to start outside development when it is 0 (lib/security/tls-policy.ts)
+PORT	local	the port of the custom server, default 33000 (lib/config/server-port.ts); a container publishes 33000 and maps it
+PRISMA_LOG_LEVEL	tuning	debug turns on the query log of the app client (app/lib/prisma.ts)
+REDIS_DB	local	the Redis database number (default 0) when REDIS_URL is not used (lib/config/redis.config.ts)
+REFRESH_TOKEN_EXPIRES_IN	tuning	the refresh token lifetime with a unit (default 30d; app/api/_lib/auth/session-store.ts)
+RSS_CRON	tuning	the schedule of the news crawl (default every 30 minutes; the worst case of a run is bounded below it, app/api/_lib/queue/config.ts)
+SUPPLY_CHAIN_NOTIFY_BACKOFF_MS	test	shortens the retry delay for the tests with a real Redis; not read outside NODE_ENV test (app/lib/supply-chain/notify-queue.ts)
+SUPPLY_CHAIN_STALE_AFTER_MS	tuning	how old the OSV mirror may be before a verdict says stale (default 2 h; app/lib/supply-chain/osv-status.ts)
+WORKER_HEARTBEAT_FILE	tuning	where the worker writes its heartbeat for the health check (default /tmp/ceviora-worker.heartbeat; app/api/_lib/workers/heartbeat.ts)
