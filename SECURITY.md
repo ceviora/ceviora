@@ -6,7 +6,7 @@ Ceviora is a security monitoring platform, so we take reports about its own secu
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities **privately**, through GitHub's private vulnerability reporting: open the **Security** tab of this repository and choose **Report a vulnerability** (a GitHub Security Advisory draft). Do not open a public issue, pull request or discussion for a vulnerability, and do not post details elsewhere before a fix is available.
+Please report vulnerabilities **privately**, through GitHub's private vulnerability reporting: [report a vulnerability](https://github.com/ceviora/ceviora/security/advisories/new), or open the **Security** tab of this repository and choose **Report a vulnerability** (a GitHub Security Advisory draft). Do not open a public issue, pull request or discussion for a vulnerability, and do not post details elsewhere before a fix is available.
 
 If you do not see **Report a vulnerability**, private reporting is not enabled on the repository you are looking at. Open a **Security contact request** issue (keep the title generic; the form has no field for details), and the maintainers will arrange a private channel.
 

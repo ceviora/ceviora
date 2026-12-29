@@ -8,7 +8,7 @@ Ceviora はセキュリティ監視プラットフォームです。Ceviora 自�
 
 ## 脆弱性の報告
 
-脆弱性は GitHub の非公開の脆弱性報告（private vulnerability reporting）を使って**非公開で**報告してください。このリポジトリの **Security** タブを開き **Report a vulnerability** を選ぶと GitHub Security Advisory の下書きを作成できます。脆弱性について公開の issue・プルリクエスト・ディスカッションを作成しないでください。修正が公開されるまでは、ほかの場所にも詳細を投稿しないでください。
+脆弱性は GitHub の非公開の脆弱性報告（private vulnerability reporting）を使って**非公開で**報告してください。[報告フォーム](https://github.com/ceviora/ceviora/security/advisories/new)を開くか、このリポジトリの **Security** タブで **Report a vulnerability** を選ぶと GitHub Security Advisory の下書きを作成できます。脆弱性について公開の issue・プルリクエスト・ディスカッションを作成しないでください。修正が公開されるまでは、ほかの場所にも詳細を投稿しないでください。
 
 **Report a vulnerability** が表示されない場合、そのリポジトリでは非公開の報告が有効になっていません。**Security contact request** の issue を作成してください。タイトルは一般的な表現のままにします（フォームに詳細の入力欄はありません）。メンテナーが非公開の連絡手段を用意します。
 

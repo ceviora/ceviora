@@ -66,7 +66,8 @@ const SHORT_TERMS: readonly string[] = [
 
 /**
  * With one of these, a title that has only one of the SHORT_TERMS is not about a breach of the vendor. In the present and
- * active: "Disrupted", "Blocked" and "Stopped" are what happens to a victim as well.
+ * active: "Disrupted", "Blocked" and "Stopped" are what happens to a victim as well, and "Hack Could Disrupt Deliveries" has
+ * the plain verb. So a defence told with a plain verb ("X and Police Disrupt Extortion Gang") is still taken for an incident.
  */
 const NOT_THE_VICTIM: readonly string[] = [
   'disrupts',
@@ -107,7 +108,9 @@ const isLatinWord = (c: string) => WORD.test(c) && !CJK.test(c);
 
 /** Lower-cased by code point rules (no locale), NFC, with the same cleaning as a stored title. */
 function fold(text: string): string {
-  return cleanText(text).toLowerCase();
+  return cleanText(text)
+    .replace(/\p{Zs}+/gu, ' ')
+    .toLowerCase();
 }
 
 /**
