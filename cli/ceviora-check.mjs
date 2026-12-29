@@ -723,7 +723,10 @@ export function restoreCrateNames(verdict, request) {
   return {
     ...verdict,
     findings: verdict.findings.map(f =>
-      f?.ecosystem === 'crates.io' && spelled.has(`${f.name}\u0000${f.version}`)
+      f?.ecosystem === 'crates.io' &&
+      typeof f.name === 'string' &&
+      typeof f.version === 'string' &&
+      spelled.has(`${f.name}\u0000${f.version}`)
         ? { ...f, name: spelled.get(`${f.name}\u0000${f.version}`) }
         : f
     ),
@@ -924,7 +927,7 @@ const findingsOf = verdict =>
   Array.isArray(verdict?.findings) ? verdict.findings : [];
 /**
  * Whether a count of the server is above 0. A list or an object that is not empty is taken as one (Number() of it can
- * throw), so that a count of the wrong type is never read as none.
+ * throw); contradicts() takes the pass away from every other value of the wrong type.
  */
 const isPositive = value =>
   isObject(value) ? Object.keys(value).length > 0 : Number(value) > 0;
@@ -956,6 +959,15 @@ function contradicts(verdict) {
   if (saysMalicious(verdict)) return status !== 'compromised';
   if (status === 'clean') return found || isPositive(unknown);
   return status === 'vulnerable' && (!found || isPositive(unknown));
+}
+
+/**
+ * Whether the list has at least as many findings as the counts say. The findings file is written from the list, and the
+ * Issue of a finding that is missing from it is closed.
+ */
+function listsAllCounted({ findings, malicious = 0, vulnerable = 0 }) {
+  const bad = findings.filter(f => f.isMalicious).length;
+  return bad >= malicious && findings.length - bad >= vulnerable;
 }
 
 /**
@@ -996,6 +1008,24 @@ export function exitCodeFor(
   if (verdict.fail) return EXIT_FAIL;
   // Last, so that it only ever takes a pass away
   return contradicts(verdict) ? unchecked : EXIT_PASS;
+}
+
+/** Writes the findings of a conclusive verdict for ceviora-issues, unless its list is known to lack some. */
+function writeFindings(file, verdict) {
+  if (!listsAllCounted(verdict)) {
+    process.stdout.write(
+      'The answer lists fewer findings than it counts: no findings file is written for this run (no Issue is opened, updated or closed).\n'
+    );
+    return;
+  }
+  try {
+    writeFileSync(
+      file,
+      `${JSON.stringify(withAdvisoryAttribution(findingsFromVerdict(verdict)), null, 2)}\n`
+    );
+  } catch {
+    process.stderr.write('ceviora: the findings file could not be written\n');
+  }
 }
 
 export async function main(
@@ -1108,16 +1138,8 @@ export async function main(
     shown &&
     isConclusiveVerdict(verdict) &&
     !contradicts(verdict)
-  ) {
-    try {
-      writeFileSync(
-        options.findingsOut,
-        `${JSON.stringify(withAdvisoryAttribution(findingsFromVerdict(verdict)), null, 2)}\n`
-      );
-    } catch {
-      process.stderr.write('ceviora: the findings file could not be written\n');
-    }
-  }
+  )
+    writeFindings(options.findingsOut, verdict);
   const code = exitCodeFor(
     verdict,
     options.onError,

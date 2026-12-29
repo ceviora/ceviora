@@ -21,7 +21,10 @@
 set -u
 set -o pipefail
 
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd) || {
+# No other command here: "Docker is missing" has to be said on a computer that lacks more than Docker
+ROOT=${BASH_SOURCE[0]}
+case $ROOT in */*) ROOT=${ROOT%/*}/ ;; *) ROOT=. ;; esac
+ROOT=$(cd "$ROOT" 2>/dev/null && pwd) || {
   echo "ceviora: cannot find its own directory" >&2
   exit 1
 }

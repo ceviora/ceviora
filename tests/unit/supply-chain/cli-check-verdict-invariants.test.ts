@@ -379,4 +379,92 @@ describe('an answer that contradicts itself, through the whole program', () => {
     expect(r.code).toBe(1);
     expect(r.log).toContain('keyv@5.5.1');
   });
+
+  it('writes no findings file when the list is shorter than the counts', async () => {
+    const vulnerable = { ...clean, status: 'vulnerable', vulnerable: 1 };
+    const list = [finding(false)];
+    expect(await findingsFile({ ...vulnerable, findings: list })).toEqual({
+      code: 0,
+      written: true,
+    });
+    for (const body of [
+      { ...vulnerable, vulnerable: 3 },
+      { ...vulnerable, vulnerable: 3, findings: list },
+    ])
+      expect((await findingsFile(body)).written).toBe(false);
+    const compromised = {
+      ...clean,
+      status: 'compromised',
+      fail: true,
+      malicious: 1,
+    };
+    expect(
+      await findingsFile({ ...compromised, findings: [finding(true)] })
+    ).toEqual({ code: 1, written: true });
+    expect(await findingsFile({ ...compromised, findings: list })).toEqual({
+      code: 1,
+      written: false,
+    });
+  });
+
+  it('counts the two kinds apart, takes an absent count as none, and says why there is no file', async () => {
+    const both = {
+      ...clean,
+      status: 'compromised',
+      fail: true,
+      malicious: 1,
+      vulnerable: 2,
+      findings: [finding(true), finding(false)],
+    };
+    expect((await findingsFile(both)).written).toBe(false);
+    const WHY = 'no findings file';
+    const args = ['--findings-out', join(dir, 'findings.json')];
+    expect((await answer(both, args)).log).toContain(WHY);
+    expect((await answer(both)).log).not.toContain(WHY);
+    const { malicious: _m, vulnerable: _v, ...noCounts } = both;
+    expect((await findingsFile(noCounts)).written).toBe(true);
+    expect((await answer(noCounts, args)).log).not.toContain(WHY);
+  });
+
+  it('an empty list or object as a count is a contradiction, not a sign', async () => {
+    for (const malicious of [[], {}])
+      expect((await answer({ ...clean, malicious })).code).toBe(2);
+  });
+
+  it('reads the names of a Cargo.lock without a crash', async () => {
+    const lock = join(dir, 'Cargo.lock');
+    writeFileSync(
+      lock,
+      `version = 4
+
+[[package]]
+name = "serde_json"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "${'a'.repeat(64)}"
+`
+    );
+    const crate = {
+      ...finding(false),
+      ecosystem: 'crates.io',
+      name: 'serde-json',
+      version: '1.0.0',
+    };
+    const body = (over: object) => ({
+      ...clean,
+      status: 'vulnerable',
+      vulnerable: 1,
+      findings: [{ ...crate, ...over }],
+    });
+    const args = ['--lockfile', lock];
+    const good = await answer(body({}), args);
+    expect(good.code).toBe(0);
+    expect(good.log).toContain('serde_json@1.0.0');
+    for (const over of [{ name: ODD }, { version: ODD }]) {
+      expect((await answer(body(over), args)).code).toBe(2);
+      expect(
+        (await answer(body(over), [...args, '--on-error', 'warn'])).code
+      ).toBe(0);
+    }
+  });
 });

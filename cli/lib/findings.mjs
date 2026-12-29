@@ -98,7 +98,7 @@ export function validateFindings(input, expectedSource) {
 const KNOWN_RESULT_STATUSES = new Set(['compromised', 'vulnerable', 'clean']);
 
 /**
- * Whether a server verdict is a result that findings may be written from. Anything else (stale, unknown, a status this
+ * Whether a server verdict is a result (needed, not enough, to write findings from it: see main in ceviora-check.mjs). Anything else (stale, unknown, a status this
  * version does not know, a missing `fail`, a missing findings list, "compromised" without a finding) is not a result:
  * writing `[]` for it would make `ceviora-issues` close every open Issue.
  */
