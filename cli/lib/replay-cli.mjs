@@ -46,7 +46,7 @@ export const USAGE = `Usage:
                       [--out <base>] [--stdout] [--show-names]
   ceviora-replay demo [--inputs]
 
---incident  the id of a definition shipped with the package (tj-actions-changed-files-2025-03, ...) or a JSON file
+--incident  the id of a definition shipped with the package (see incidents/) or a JSON file
 collect  reads run history, jobs and the workflow / lockfile of each run's commit from GitHub, with GITHUB_TOKEN
          (read access to Actions, Contents and Metadata). GITHUB_API_URL is the only place the token goes; redirects
          are not followed. No logs, no secret values and no actor logins are read. Default repository:
@@ -59,8 +59,8 @@ collect  reads run history, jobs and the workflow / lockfile of each run's commi
 card     builds the incident card from the files. Writes <base>.json and <base>.txt (default base: ceviora-card),
          or prints the text with --stdout. In a public repository, or when CI is true, secret names are replaced by
          counts unless --show-names is given. The collection and inventory files themselves are not redacted.
-demo     prints the card of a made-up repository, for the compromise of tj-actions/changed-files. No token, no network, no
-         file is written. --inputs prints the same data without the answer, to try it by hand first.
+demo     prints the card of a made-up repository, for the compromise of the npm package tensorlake
+         0.5.144 (October 2026). No token, no network, no file is written. --inputs prints the same data without the answer, to try it by hand first.
 --inventory <file>  JSON {"repository": [...], "environments": {"<name>": [...]}, "organization": [...],
          "dependabot": [...]} where each list is the output of the GitHub "list secrets" API (only name and
          updated_at are read). Enables the upper bound for variants that read runner memory and the rotation checks.

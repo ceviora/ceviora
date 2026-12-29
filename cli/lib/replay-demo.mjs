@@ -1,48 +1,51 @@
 // `ceviora-replay demo`: the incident card for a made-up repository, from data in this file. It needs no token, sends
-// nothing, and reads only the shipped definition of the tj-actions/changed-files compromise (March 2025). The card is
+// nothing, and reads only the shipped definition of the tensorlake compromise (October 2026). The card is
 // built by the same code as a real one. The repository, its runs and its secrets do not exist.
 
 import { COLLECTION_SCHEMA } from './replay-collect.mjs';
 import { buildCard, renderText } from './replay-card.mjs';
 
-export const DEMO_INCIDENT = 'tj-actions-changed-files-2025-03';
+export const DEMO_INCIDENT = 'tensorlake-2026-10';
 const REPOSITORY = 'example/shop';
-const HEAD_SHA = 'a'.repeat(40);
-const NOW = Date.parse('2025-03-18T00:00:00Z');
+const NOW = Date.parse('2026-10-10T00:00:00Z');
 
+/** 1001 and 1002 ran while the version was in the registry (01:12 to 02:54 UTC). 1003 is of a commit without it. */
 const RUNS = [
   {
     id: 1001,
     file: 'build',
     job: 'build',
-    at: '2025-03-14T10:00:00.000Z',
-    uses: 'tj-actions/changed-files@v45',
+    at: '2026-10-08T01:30:00.000Z',
+    sha: 'a'.repeat(40),
+    tensorlake: '0.5.144',
     secrets: ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'],
   },
   {
     id: 1002,
     file: 'release',
     job: 'publish',
-    at: '2025-03-15T09:30:00.000Z',
-    uses: 'tj-actions/changed-files@v45',
+    at: '2026-10-08T02:20:00.000Z',
+    sha: 'a'.repeat(40),
+    tensorlake: '0.5.144',
     secrets: ['NPM_TOKEN'],
   },
   {
     id: 1003,
     file: 'docs',
     job: 'docs',
-    at: '2025-03-14T12:00:00.000Z',
-    uses: `actions/checkout@${'b'.repeat(40)}`,
+    at: '2026-10-08T02:00:00.000Z',
+    sha: 'b'.repeat(40),
+    tensorlake: '0.5.143',
     secrets: ['DOCS_TOKEN'],
   },
 ];
 
 const INVENTORY = {
   repository: [
-    { name: 'AWS_ACCESS_KEY_ID', updated_at: '2025-03-17T08:00:00Z' },
-    { name: 'AWS_SECRET_ACCESS_KEY', updated_at: '2025-03-17T08:00:00Z' },
-    { name: 'NPM_TOKEN', updated_at: '2024-11-02T08:00:00Z' },
-    { name: 'DOCS_TOKEN', updated_at: '2024-11-02T08:00:00Z' },
+    { name: 'AWS_ACCESS_KEY_ID', updated_at: '2026-10-09T08:00:00Z' },
+    { name: 'AWS_SECRET_ACCESS_KEY', updated_at: '2026-10-09T08:00:00Z' },
+    { name: 'NPM_TOKEN', updated_at: '2026-05-02T08:00:00Z' },
+    { name: 'DOCS_TOKEN', updated_at: '2026-05-02T08:00:00Z' },
   ],
 };
 
@@ -58,12 +61,26 @@ const workflowOf = run =>
     `  ${run.job}:`,
     '    runs-on: ubuntu-latest',
     '    steps:',
-    `      - uses: ${run.uses}`,
+    `      - uses: actions/checkout@${'c'.repeat(40)}`,
+    '      - run: npm ci',
     '      - run: ./x.sh',
     '        env:',
     ...run.secrets.map(name => `          ${name}: \${{ secrets.${name} }}`),
     '',
   ].join('\n');
+
+const lockfileOf = run =>
+  JSON.stringify({
+    name: 'shop',
+    lockfileVersion: 3,
+    packages: {
+      '': { dependencies: { tensorlake: '^0.5.0' } },
+      'node_modules/tensorlake': {
+        version: run.tensorlake,
+        resolved: `https://registry.npmjs.org/tensorlake/-/tensorlake-${run.tensorlake}.tgz`,
+      },
+    },
+  });
 
 function collectionFor(incident) {
   return {
@@ -73,8 +90,8 @@ function collectionFor(incident) {
     repoCreatedAt: '2020-01-01T00:00:00.000Z',
     incidentId: incident.id,
     period: incident.period,
-    window: { start: '2025-02-10T00:00:00Z', end: incident.period.end },
-    collectedAt: '2025-03-17T00:00:00.000Z',
+    window: { start: '2026-09-08T00:00:00Z', end: incident.period.end },
+    collectedAt: '2026-10-09T09:00:00.000Z',
     durationMs: 0,
     complete: true,
     errors: [],
@@ -85,7 +102,7 @@ function collectionFor(incident) {
       attempt: 1,
       workflowPath: pathOf(run),
       event: 'push',
-      headSha: HEAD_SHA,
+      headSha: run.sha,
       createdAt: run.at,
       baseSha: null,
       dependabot: false,
@@ -106,9 +123,17 @@ function collectionFor(incident) {
         ],
       ])
     ),
-    contents: Object.fromEntries(RUNS.map(run => [run.file, workflowOf(run)])),
+    contents: Object.fromEntries(
+      RUNS.flatMap(run => [
+        [run.file, workflowOf(run)],
+        [`lock-${run.sha}`, lockfileOf(run)],
+      ])
+    ),
     files: Object.fromEntries(
-      RUNS.map(run => [`${HEAD_SHA}:${pathOf(run)}`, run.file])
+      RUNS.flatMap(run => [
+        [`${run.sha}:${pathOf(run)}`, run.file],
+        [`${run.sha}:package-lock.json`, `lock-${run.sha}`],
+      ])
     ),
   };
 }
@@ -116,11 +141,12 @@ function collectionFor(incident) {
 /** What the answer rests on: shown with the inputs and with the answer, so that both start from the same facts. */
 const PREMISES = [
   'What is known about this incident:',
-  '  - In the period every version tag of the action, v45 too, is reported to have pointed to the malicious code',
-  '    (the public advisory says multiple tags; that it was every tag is an assumption, to be on the safe side).',
-  '  - The malicious code read the memory of the runner. GitHub normally gives a job only the secrets its workflow',
-  '    refers to, but this tool cannot prove what was in memory, so it lists the other secrets of the repository',
-  '    apart, as an upper bound.',
+  '  - tensorlake 0.5.144 ran a script at install that took credentials. The maintainers say that it was in the',
+  '    registry from 01:12 to 02:54 UTC on October 8, 2026. The period is longer, for mirrors and caches.',
+  '  - The maintainers do not say that it read the memory of the runner. Malware of the same family did in other',
+  '    incidents, so as a precaution this tool lists the other secrets of the repository apart, as an upper bound.',
+  '  - It leaves a program behind, gh-token-monitor, that deletes the home directory when a GitHub token it stole',
+  '    stops working. Do not start with the tokens: follow the order of the card.',
   '  - A secret counts as updated only when it was updated after the end of the period.',
 ];
 
@@ -128,17 +154,19 @@ const PREMISES = [
 export function demoInputs(incident) {
   return [
     `DEMO, made-up data: ${REPOSITORY} does not exist. Nothing was sent, and no token was used.`,
+    'The incident is real. The repository, its runs and its secrets are made up.',
     '',
     `Incident: ${incident.title}`,
     `Period: ${incident.period.start} to ${incident.period.end}`,
     '',
     ...PREMISES,
     '',
-    'By hand: which runs used the compromised action in the period, which secrets could they reach, and which of',
+    'By hand: which runs installed the compromised version in the period, which secrets could they reach, and which of',
     'those were not updated since? Write down your answer, then compare it with `ceviora-replay demo`.',
     ...RUNS.flatMap(run => [
       '',
       `--- run ${run.id}, ${run.at}, ${pathOf(run)}`,
+      `package-lock.json: tensorlake ${run.tensorlake}`,
       workflowOf(run).trimEnd(),
     ]),
     '',
@@ -173,6 +201,7 @@ export function demoCard(incident) {
   });
   return [
     `DEMO, made-up data: ${REPOSITORY} does not exist. Nothing was sent, and no token was used.`,
+    'The incident is real. The repository, its runs and its secrets are made up.',
     'The question: the compromise is known only now, and no monitoring was installed before it. Which secrets have to',
     'be replaced? The answer comes from the run history, the workflows and the update times of the secrets.',
     '',

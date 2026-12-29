@@ -152,7 +152,7 @@ Candidates are hints, not facts. Register a vendor on the Vendors screen of your
 
 The incident card (ADR-0025). After a supply-chain incident it answers, from your own GitHub history: which runs used the compromised version or action during the incident, which secret **names** those jobs used, what was left out and why, and in what order to revoke and what to check. Nothing is revoked automatically and nothing is sent to Ceviora.
 
-`ceviora-replay demo` prints the card of a made-up repository for the tj-actions/changed-files compromise: no token, no network, and no file is written. `ceviora-replay demo --inputs` prints the same data without the answer, to work it out by hand first and compare. A card shows what was within reach; it is not proof that a secret leaked.
+`ceviora-replay demo` prints the card of a made-up repository for a real compromise: that of the npm package tensorlake 0.5.144 (October 2026) from version 0.2.0 on, and that of tj-actions/changed-files (March 2025) in 0.1.0. No token, no network, and no file is written. `ceviora-replay demo --inputs` prints the same data without the answer, to work it out by hand first and compare. A card shows what was within reach; it is not proof that a secret leaked.
 
 For your own repository, set `GITHUB_TOKEN` to a fine-grained personal access token that can only read: Actions (read), Contents (read) and Metadata (read), on the repository. Do not use the token of your `gh` login: it usually can write, and this tool only needs to read.
 
@@ -160,8 +160,8 @@ Run `collect` soon after an incident. GitHub keeps workflow runs for a limited t
 
 ```sh
 export GITHUB_TOKEN=...
-ceviora-replay collect --incident tj-actions-changed-files-2025-03 --repo owner/name --out collection.json
-ceviora-replay card --collection collection.json --incident tj-actions-changed-files-2025-03
+ceviora-replay collect --incident <id> --repo owner/name --out collection.json
+ceviora-replay card --collection collection.json --incident <id>
 ```
 
 `--incident` takes the id of a definition shipped in this package (they are in `incidents/`) or the path of a JSON file. `card` also takes `--inventory secrets.json`.
@@ -405,3 +405,5 @@ Releases are published from GitHub Actions with npm provenance, except the very 
 ## License
 
 MIT. `dist/LICENSE.yaml` is the license (ISC) of the bundled `yaml` package, which is the only third-party code in this package.
+
+The names of other companies and projects may be trademarks of their owners. Ceviora is not affiliated with them.

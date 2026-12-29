@@ -102,6 +102,7 @@ npm view @ceviora/cli@$V version dist.integrity dist.tarball dist.attestations  
 - 利用者側の例は、`$RUNNER_TEMP` で `npm pack` した tgz のハッシュを `CEVIORA_CLI_INTEGRITY` と比べ、一致したときだけ、その tgz を `npm install --prefix "$RUNNER_TEMP/ceviora" --ignore-scripts` で入れる形にしてある（リポジトリ直下には入れない。`.npmrc` と `package.json` の依存を持ち込まないため）。
 - README の action の SHA（`actions/checkout` など）は、利用者が自分で確認した SHA に置き換える placeholder のまま。Ceviora が SHA を保証するものではない、と案内に書く。
 - 版は、`README.md`・`README.ja.md`・`cli/README.md` の「試す」のコマンド（と `oss/overlay/` の写し）、`cli/README.md` の日本語版の `cli/docs/guide.ja.md` にもある。後の 2 つには GitHub Actions の例が 2 つずつある。`git grep -nE "@ceviora/cli@[0-9]|CEVIORA_CLI_(VERSION|INTEGRITY):|V=[0-9]"` ですべて見つける。
+- LP は、版・デモの出力・侵害の定義を公開済みのパッケージから取る。`scripts/cli-released.json` が main に入った後、LP を出し直す（`pnpm landing:release`）。
 - 版を上げるたびに、案内の版と integrity を更新する PR を出す（Dependabot / Renovate の対象にしない: integrity の更新を人が確かめる）。
 - 利用者向けの周知（リリースノート）には、版、integrity（上の形で計算した値）、provenance の確認コマンド（`npm view ... dist.attestations` と `npm audit signatures`）、変更点を書く。
 

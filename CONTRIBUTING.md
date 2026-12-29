@@ -33,7 +33,7 @@ pnpm exec vitest run <the files you changed or added>
 - When that happens, the pull request is closed with a link to the commit that took it in.
 - Prettier is the formatter; run it on the files you changed (`pnpm exec prettier --write <files>`), not on whole directories.
 - CI runs typecheck, lint, the tests (with PostgreSQL and Redis services) and the build. CodeQL also runs on the repository.
-- Dependabot opens pull requests for npm packages and GitHub Actions here. They are not merged in this repository either: the update is made and tested in the private repository, and the next snapshot carries it. Such a pull request is closed with a link to that commit.
+- Dependabot opens pull requests here only to fix vulnerabilities. They are not merged in this repository either: the update is made and tested in the private repository, and the next snapshot carries it. Such a pull request is closed with a link to that commit.
 
 ## Documentation
 

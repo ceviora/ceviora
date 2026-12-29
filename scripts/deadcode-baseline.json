@@ -317,6 +317,8 @@
     "files\te2e/setup/auth.setup.ts\te2e/setup/auth.setup.ts",
     "files\te2e/utils/test-helpers.ts\te2e/utils/test-helpers.ts",
     "files\tk6/ci-check-performance.js\tk6/ci-check-performance.js",
+    "files\tlanding-page/src/replay.js\tlanding-page/src/replay.js",
+    "files\tlanding-page/src/style.css\tlanding-page/src/style.css",
     "files\toss/overlay/e2e/global-setup.ts\toss/overlay/e2e/global-setup.ts",
     "files\tprisma/seed-auth.ts\tprisma/seed-auth.ts",
     "files\tprisma/seed-users-fix.ts\tprisma/seed-users-fix.ts",

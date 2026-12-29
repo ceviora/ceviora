@@ -56,6 +56,11 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // Not type-checked, and part of it runs only in the browser: a misspelled name would reach the page.
+    files: ['landing-page/src/**/*.{js,mjs}'],
+    rules: { 'no-undef': 'error', 'no-unused-vars': 'error' },
+  },
   globalIgnores([
     'node_modules/**',
     '.next/**',

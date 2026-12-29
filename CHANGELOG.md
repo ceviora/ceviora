@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Changed
+
+- `ceviora-replay demo` is about a recent incident, the compromise of the npm package tensorlake 0.5.144 (October 2026), instead of tj-actions/changed-files of March 2025. The runs, the secrets and the result keep the same shape.
+- The definition `tensorlake-2026-10` says where gh-token-monitor is and how to stop it, and that the advisory also lists the six `tensorlake-native-*` packages as affected. What it matches is unchanged.
+
 ### Fixed
 
 - SaaS vendor breach notices: more headlines about a breach are recognised (a hack, data theft, extortion, data exposure), and a vendor that a team adds later is matched with the news of the last 90 days instead of 7. A notice is still made only for news published in the last 14 days.

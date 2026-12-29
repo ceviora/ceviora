@@ -64,8 +64,8 @@ describe('ceviora-replay demo', () => {
     for (const argv of [['demo'], ['demo', '--inputs']]) {
       const { out } = await run(argv);
       for (const premise of [
-        'every version tag of the action, v45 too, is reported to have pointed to the malicious code',
-        'read the memory of the runner',
+        'tensorlake 0.5.144 ran a script at install that took credentials',
+        'do not say that it read the memory of the runner',
         'as an upper bound',
         'only when it was updated after the end of the period',
       ])
@@ -100,7 +100,7 @@ describe('ceviora-replay demo', () => {
       'run 1001',
       'run 1002',
       'run 1003',
-      'NPM_TOKEN  2024-11-02',
+      'NPM_TOKEN  2026-05-02',
     ])
       expect(out).toContain(text);
     expect(out).not.toMatch(/\[affected\]|Replace now|NOT rotated/);

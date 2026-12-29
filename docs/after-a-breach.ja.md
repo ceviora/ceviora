@@ -33,13 +33,13 @@ ceviora-replay card --collection ../collection.json --incident my-drill.json --o
 
 出力ファイルにはシークレットの名前が含まれ、`collection.json` にはワークフローの内容も入ります。どちらもリポジトリの外に保存し、共有しないでください。
 
-次の例は 2025 年 3 月の tj-actions/changed-files の侵害を題材に、架空の非公開リポジトリで作成したカードの一部です。`--inventory` でシークレットの名前と更新日時を記録した[所定の形式](../cli/docs/guide.ja.md#ceviora-replay)のファイルを渡しています。このファイルは管理者が作成します。公開リポジトリや CI では `--show-names` を付けない限り名前の代わりに件数が表示されます。
+次の例は 2026 年 10 月に起きた npm パッケージ tensorlake 0.5.144 の侵害を題材に、架空の非公開リポジトリで作成したカードの一部です。`--inventory` には、シークレットの名前と更新日時を記録した[所定の形式](../cli/docs/guide.ja.md#ceviora-replay)のファイルを渡しています。このファイルは管理者が作成します。公開リポジトリや CI では `--show-names` を付けない限り名前の代わりに件数が表示されます。
 
 ```text
 Runs: 3 collected, 2 affected, 0 to check by hand
-  [affected] run 1001 .github/workflows/build.yml (push) aaaaaaaaaa 2025-03-14T10:00:00.000Z
+  [affected] run 1001 .github/workflows/build.yml (push) aaaaaaaaaa 2026-10-08T01:30:00.000Z
       job build: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
-  [affected] run 1002 .github/workflows/release.yml (push) aaaaaaaaaa 2025-03-15T09:30:00.000Z
+  [affected] run 1002 .github/workflows/release.yml (push) aaaaaaaaaa 2026-10-08T02:20:00.000Z
       job publish: NPM_TOKEN
 
 Secrets in scope, referenced (certain): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, NPM_TOKEN
@@ -47,14 +47,14 @@ Secrets in scope, could have been read (upper bound): DOCS_TOKEN
 
 Revoke, in this order (nothing is revoked automatically):
   1. Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache.
-  2. Pin the action to a commit SHA you have checked, or remove it, in every workflow the card lists.
-  3. Revoke npm publish and automation tokens of the accounts that ran affected jobs. https://docs.npmjs.com/revoking-access-tokens
+  2. Do not revoke a GitHub token yet. Take the machine off the network, then stop and remove gh-token-monitor (Linux: the systemd user service gh-token-monitor.service, ~/.config/gh-token-monitor and ~/.local/bin/gh-token-monitor.sh; macOS: ~/Library/LaunchAgents/com.user.gh-token-monitor.plist; Windows: the scheduled task gh-token-monitor and %LOCALAPPDATA%\gh-token-monitor): it deletes the home directory when a GitHub token it stole stops working. Revoke the tokens from another machine after that.
+  3. Take tensorlake 0.5.143 or 0.5.145, the versions the advisory names, and rebuild the lockfile and the CI cache.
 
 Check that it is done:
-  - secret AWS_ACCESS_KEY_ID (certain): rotated 2025-03-17T08:00:00.000Z
-  - secret AWS_SECRET_ACCESS_KEY (certain): rotated 2025-03-17T08:00:00.000Z
-  - secret NPM_TOKEN (certain): NOT rotated since 2024-11-02T08:00:00.000Z
-  - secret DOCS_TOKEN (possible): NOT rotated since 2024-11-02T08:00:00.000Z
+  - secret AWS_ACCESS_KEY_ID (certain): rotated 2026-10-09T08:00:00.000Z
+  - secret AWS_SECRET_ACCESS_KEY (certain): rotated 2026-10-09T08:00:00.000Z
+  - secret NPM_TOKEN (certain): NOT rotated since 2026-05-02T08:00:00.000Z
+  - secret DOCS_TOKEN (possible): NOT rotated since 2026-05-02T08:00:00.000Z
 ```
 
 利用する前に次の制限を確認してください。

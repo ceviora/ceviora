@@ -166,7 +166,7 @@ ceviora-vendors [--dir <path>] [--format text|json]
 
 事案のカード（ADR-0025）を作成します。サプライチェーンの事案の後に、自分の GitHub の履歴から次のことを調べます。事案の期間中に侵害されたバージョンやアクションを使った実行、該当するジョブが使っていたシークレットの**名前**、対象から外したものとその理由、失効の順序と確認項目です。失効の操作は自動では行わず、Ceviora には何も送信しません。
 
-`ceviora-replay demo` は tj-actions/changed-files の侵害を題材に、架空のリポジトリのカードを表示します。トークンもネットワークも使わず、ファイルも書き出しません。`ceviora-replay demo --inputs` は同じデータを答えなしで表示するので、先に自分で判定してから結果と見比べられます。カードに載るのは読み取られた可能性のあるシークレットです。漏えいの証明にはなりません。
+`ceviora-replay demo` は実際に起きた侵害を題材に、架空のリポジトリのカードを表示します。題材は CLI のバージョンによって異なります。0.2.0 以降は npm パッケージ tensorlake 0.5.144 の侵害（2026 年 10 月）、0.1.0 は tj-actions/changed-files の侵害（2025 年 3 月）です。トークンもネットワークも使わず、ファイルも書き出しません。`ceviora-replay demo --inputs` は同じデータを答えなしで表示するので、先に自分で判定してから結果と見比べられます。カードに載るのは読み取られた可能性のあるシークレットです。漏えいの証明にはなりません。
 
 自分のリポジトリを調べるときは、読み取り専用の fine-grained personal access token を `GITHUB_TOKEN` に設定します。必要な権限は対象リポジトリの Actions（read）・Contents（read）・Metadata（read）です。`gh` のログインで使うトークンは使わないでください。通常は書き込みもできますが、このツールに必要なのは読み取りだけです。
 
@@ -174,8 +174,8 @@ ceviora-vendors [--dir <path>] [--format text|json]
 
 ```sh
 export GITHUB_TOKEN=...
-ceviora-replay collect --incident tj-actions-changed-files-2025-03 --repo owner/name --out collection.json
-ceviora-replay card --collection collection.json --incident tj-actions-changed-files-2025-03
+ceviora-replay collect --incident <id> --repo owner/name --out collection.json
+ceviora-replay card --collection collection.json --incident <id>
 ```
 
 `--incident` には、このパッケージに付属する定義の ID（`incidents/` にあります）か JSON ファイルのパスを指定します。`card` には `--inventory secrets.json` も指定できます。
@@ -423,3 +423,5 @@ provenance を確認するには `npm view @ceviora/cli@<version> dist.attestati
 ## ライセンス
 
 MIT。`dist/LICENSE.yaml` は同梱している `yaml` パッケージのライセンス（ISC）です。このパッケージに含まれる第三者のコードは `yaml` だけです。
+
+ほかの企業やプロジェクトの名称は、それぞれの権利者の商標である場合があります。Ceviora はこれらの権利者と提携していません。

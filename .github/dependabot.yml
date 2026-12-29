@@ -1,10 +1,12 @@
+# This repository is a snapshot: dependencies are updated in the private repository, about once a month. No pull
+# requests for new versions (limit 0). Pull requests for vulnerabilities are not affected by the limit.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     groups:
       npm-dependencies:
         patterns: ['*']
@@ -12,7 +14,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     groups:
       # init and analyze must be of one version: a pull request that updates only one of them always fails
       codeql-action:

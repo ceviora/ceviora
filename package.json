@@ -29,7 +29,7 @@
     "typecheck:full": "node scripts/typecheck-ratchet.mjs",
     "deadcode": "knip",
     "deadcode:check": "node scripts/check-deadcode.mjs",
-    "lint": "eslint app lib contexts hooks proxy.ts server.ts worker.ts worker-healthcheck.ts",
+    "lint": "eslint --no-error-on-unmatched-pattern app lib contexts hooks proxy.ts server.ts worker.ts worker-healthcheck.ts landing-page/src",
     "prepare": "husky",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev --name init",
