@@ -8,6 +8,7 @@ Ceviora looks through your GitHub Actions history and answers that. It is open s
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![CI](https://github.com/ceviora/ceviora/actions/workflows/ci.yml/badge.svg)](https://github.com/ceviora/ceviora/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@ceviora/cli.svg)](https://www.npmjs.com/package/@ceviora/cli)
 
 ## Try it
 

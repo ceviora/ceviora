@@ -181,7 +181,8 @@ export function buildIssues(findings, source) {
 
 const USAGE = `Usage: GITHUB_TOKEN=<token> ceviora-issues sync --input <findings.json> --source <source> [options]
 
-Opens, updates and closes the GitHub Issues of the findings, from a CI job. Exit: 0 done or skipped, 2 wrong usage.
+Opens, updates and closes the GitHub Issues of the findings, from a CI job.
+Exit: 0 done, skipped, or the sync failed (a warning says so), 2 wrong usage.
 
   --input <path>       the findings file (ceviora-check --findings-out)
   --source <source>    ${SOURCES.join(', ')}

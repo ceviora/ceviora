@@ -52,7 +52,7 @@ macOS や zsh を使うとき: 下のブロックにはコメントがあり、�
 
 ## 2. 公開の流れ
 
-1. **private の repo で版を上げる**（通常の変更として、`chore(cli): release <version>`）。上の 0 を確かめ、merge する。`0.1.0` は、`0.0.1` を npm に出した後にだけ merge する。手動で実行した workflow は `cli/package.json` の版をそのまま作るので、`0.1.0` を手で出すと、その版には provenance がずっと付かない。
+1. **private の repo で版を上げる**（通常の変更として、`chore(cli): release <version>`）。同じ変更で、`oss/overlay/CHANGELOG.md` の `[Unreleased]` の項目を見出し `[<version>]`（`cli/package.json` の版。日付は書かない）に移す。上の 0 を確かめ、merge する。`0.1.0` は、`0.0.1` を npm に出した後にだけ merge する。手動で実行した workflow は `cli/package.json` の版をそのまま作るので、`0.1.0` を手で出すと、その版には provenance がずっと付かない。
 2. **snapshot を公開 repo に反映する**（ADR-0030 §1。3 つの digest の一致を確かめてから push する）。
 3. **公開 repo で GitHub Release を作る。** tag は `cli-v<version>`、対象は反映した commit。prerelease にしない（prerelease は publish しない）。
 4. **workflow が動く。** build（最小の木で tarball を 1 回作り、`scripts/check-cli-tarball.mjs` で検査）→ test（同じ bytes を確かめ、検査し、CLI の test）→ publish。publish job は environment `npm-publish` の承認を待つ。**承認は release owner が GitHub の画面で行う。** 承認の前に、job summary の tarball と integrity を見る。
@@ -98,7 +98,7 @@ npm view @ceviora/cli@$V version dist.integrity dist.tarball dist.attestations  
 
 案内は **版と integrity** で固定する。`latest` や範囲（`^0.1`）を案内しない。
 
-- `cli/README.md` の GitHub Actions の例にある `CEVIORA_CLI_VERSION` と `CEVIORA_CLI_INTEGRITY` を、公開した版の値に更新する。integrity は **公開後に、実際に落とした tarball から計算した値**（上の 3-1: `npm pack "@ceviora/cli@<V>"` の tgz を `openssl dgst -sha512 -binary <tgz> | base64 -w0` したもの。workflow の job summary の値と同じこと）を使う。`npm view ... dist.integrity`（registry の metadata）をそのまま写さない。publish の前に推測で書かない。
+- 先に、公開した版と integrity を `scripts/cli-released.json` の最後に足す（すべての文書をそろえるまでテストが落ちる）。`cli/README.md` の GitHub Actions の例にある `CEVIORA_CLI_VERSION` と `CEVIORA_CLI_INTEGRITY` を、公開した版の値に更新する。integrity は **公開後に、実際に落とした tarball から計算した値**（上の 3-1: `npm pack "@ceviora/cli@<V>"` の tgz を `openssl dgst -sha512 -binary <tgz> | base64 -w0` したもの。workflow の job summary の値と同じこと）を使う。`npm view ... dist.integrity`（registry の metadata）をそのまま写さない。publish の前に推測で書かない。
 - 利用者側の例は、`$RUNNER_TEMP` で `npm pack` した tgz のハッシュを `CEVIORA_CLI_INTEGRITY` と比べ、一致したときだけ、その tgz を `npm install --prefix "$RUNNER_TEMP/ceviora" --ignore-scripts` で入れる形にしてある（リポジトリ直下には入れない。`.npmrc` と `package.json` の依存を持ち込まないため）。
 - README の action の SHA（`actions/checkout` など）は、利用者が自分で確認した SHA に置き換える placeholder のまま。Ceviora が SHA を保証するものではない、と案内に書く。
 - 版は、`README.md`・`README.ja.md`・`cli/README.md` の「試す」のコマンド（と `oss/overlay/` の写し）、`cli/README.md` の日本語版の `cli/docs/guide.ja.md` にもある。後の 2 つには GitHub Actions の例が 2 つずつある。`git grep -nE "@ceviora/cli@[0-9]|CEVIORA_CLI_(VERSION|INTEGRITY):|V=[0-9]"` ですべて見つける。

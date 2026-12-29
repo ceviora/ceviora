@@ -582,7 +582,7 @@ describe.skipIf(!url)('vendor incidents (ADR-0024 pillar 2)', () => {
         data: {
           title: 'Acme data breach (old)',
           publishedAt: now,
-          createdAt: new Date(now.getTime() - 30 * DAY),
+          createdAt: new Date(now.getTime() - 100 * DAY),
           sourceId: source.id,
         },
       });

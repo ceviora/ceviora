@@ -7,6 +7,12 @@
  * The breach terms are phrases that say an incident HAPPENED. Single words that also describe a product feature or a
  * security topic ("leaked", "OAuth token") are not terms: "GitHub finds leaked credentials in your repos" is a feature.
  * A title that is advice or a feature ("how to ...", "detect ...") is not an incident even when it has a term.
+ *
+ * The headlines of the press use shorter words for a breach than the notices of a vendor do ("1Password Hack Began With ...").
+ * ATTACKED_TERMS and SHORT_TERMS are for them only: an incident from the news is `suspected`, while one from the vendor's
+ * own feed is `confirmed` and mailed, and there the same words name what the vendor writes about.
+ * Left out because real headlines use them of something else (measured on 2,348 stored titles, 2026-12-27): "hijacked"
+ * (accounts at the vendor, not the vendor), "leak", "supply chain attack" and "cyberattack" alone.
  */
 import { cleanText } from './sanitize';
 
@@ -41,6 +47,41 @@ export const BREACH_TERMS: readonly string[] = [
   '乗っ取り',
 ];
 
+/** News only: what was hit. "After Cyberattack", "Hit by a Cyber-Attack", with "a", "the" or nothing before the attack. */
+const ATTACKED_TERMS: readonly string[] = ['after', 'hit by'].flatMap(when =>
+  ['', 'a ', 'the '].flatMap(article =>
+    ['cyberattack', 'cyber attack', 'cyber-attack', 'ci attack'].map(
+      attack => `${when} ${article}${attack}`
+    )
+  )
+);
+
+/** News only: short words for a breach. A vendor that fights one or is a tool of it has them too: NOT_THE_VICTIM. */
+const SHORT_TERMS: readonly string[] = [
+  'hack',
+  'data theft',
+  'extortion',
+  'data exposure',
+];
+
+/**
+ * With one of these, a title that has only one of the SHORT_TERMS is not about a breach of the vendor. In the present and
+ * active: "Disrupted", "Blocked" and "Stopped" are what happens to a victim as well.
+ */
+const NOT_THE_VICTIM: readonly string[] = [
+  'disrupts',
+  'blocks',
+  'stops',
+  'thwarts',
+  'foils',
+  'patches',
+  'fixes',
+  'used to hack',
+  'hack club',
+  'hack week',
+  'hack day',
+];
+
 /** Titles with one of these are advice or a feature, not an incident (matched like the terms). */
 export const NOT_AN_INCIDENT: readonly string[] = [
   'how to',
@@ -58,7 +99,8 @@ export const NOT_AN_INCIDENT: readonly string[] = [
 ];
 
 const WORD = /[\p{L}\p{N}_]/u;
-const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
+const CJK =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
 
 /** Letters and digits of a script written with spaces. CJK text has no spaces, so it needs no boundary: see below. */
 const isLatinWord = (c: string) => WORD.test(c) && !CJK.test(c);
@@ -83,17 +125,27 @@ function containsPhrase(haystack: string, needle: string): boolean {
   for (;;) {
     const at = haystack.indexOf(needle, from);
     if (at === -1) return false;
-    const before = at === 0 ? '' : Array.from(haystack.slice(Math.max(0, at - 2), at)).pop()!;
+    const before =
+      at === 0
+        ? ''
+        : Array.from(haystack.slice(Math.max(0, at - 2), at)).pop()!;
     const afterIndex = at + needle.length;
-    const after = afterIndex >= haystack.length ? '' : Array.from(haystack.slice(afterIndex, afterIndex + 2))[0]!;
-    const startOk = !isLatinWord(first) || before === '' || !isLatinWord(before);
+    const after =
+      afterIndex >= haystack.length
+        ? ''
+        : Array.from(haystack.slice(afterIndex, afterIndex + 2))[0]!;
+    const startOk =
+      !isLatinWord(first) || before === '' || !isLatinWord(before);
     const endOk = !isLatinWord(last) || after === '' || !isLatinWord(after);
     if (startOk && endOk) return true;
     from = at + 1;
   }
 }
 
-export function mentionsAlias(title: string, aliases: readonly string[]): boolean {
+export function mentionsAlias(
+  title: string,
+  aliases: readonly string[]
+): boolean {
   const text = fold(title);
   return aliases.some(alias => containsPhrase(text, fold(alias)));
 }
@@ -108,7 +160,24 @@ export function isAdviceOrFeature(title: string): boolean {
   return NOT_AN_INCIDENT.some(term => containsPhrase(text, term));
 }
 
-/** The decision for one title and one vendor's aliases. */
-export function titleMatchesVendorIncident(title: string, aliases: readonly string[]): boolean {
-  return mentionsBreach(title) && mentionsAlias(title, aliases) && !isAdviceOrFeature(title);
+/** Whether a title of the news says that an incident happened, whoever it happened to. */
+export function newsSaysIncident(title: string): boolean {
+  if (isAdviceOrFeature(title)) return false;
+  if (mentionsBreach(title)) return true;
+  const text = fold(title).replace(/\p{Pd}/gu, '-'); // every kind of hyphen
+  const has = (terms: readonly string[]) =>
+    terms.some(term => containsPhrase(text, term));
+  return has(ATTACKED_TERMS) || (has(SHORT_TERMS) && !has(NOT_THE_VICTIM));
+}
+
+/** The decision for one title of the vendor's own feed and its aliases. News: newsSaysIncident and mentionsAlias. */
+export function titleMatchesVendorIncident(
+  title: string,
+  aliases: readonly string[]
+): boolean {
+  return (
+    mentionsBreach(title) &&
+    mentionsAlias(title, aliases) &&
+    !isAdviceOrFeature(title)
+  );
 }

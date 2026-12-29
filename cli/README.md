@@ -74,7 +74,7 @@ CEVIORA_URL=https://ceviora.example CEVIORA_TOKEN=cvr_... ceviora-check [--fail-
 
 Outside GitHub Actions and GitLab CI, pass `--ref <branch>` (required, also with `--dry-run`) and, if you like, `--commit <sha>`; in CI both are read from the environment.
 
-Use `--dry-run` to print exactly what would be sent, and send nothing. `--findings-out <file>` writes findings for `ceviora-issues`, only from a complete result: when the server says its match reached the limits of one match, or lists fewer findings than it counts, the list is not complete and no file is written, so that run opens, updates and closes no Issue: the compromised versions it found are in the CI log (exit 1) and in the Ceviora inbox. When the server refuses a request, its reason is printed with the status (for example the 422 of a lockfile of another ecosystem than the ref's head).
+Use `--dry-run` to print exactly what would be sent, and send nothing. `--findings-out <file>` writes findings for `ceviora-issues`, only from a complete result: when the server says its match reached the limits of one match, or its list lacks a finding it speaks of (fewer than it counts, with a repeated one counted once, or no compromised version when it says there is one), the list is not complete and no file is written, so that run opens, updates and closes no Issue: the compromised versions it found are in the CI log (exit 1) and in the Ceviora inbox. When the server refuses a request, its reason is printed with the status (for example the 422 of a lockfile of another ecosystem than the ref's head).
 
 Lockfiles: `pnpm-lock.yaml` (lockfileVersion 6 and 9), `package-lock.json` (lockfileVersion 2 and 3) and `yarn.lock` (npm), `uv.lock` and `poetry.lock` (PyPI), `Cargo.lock` (crates.io). Without `--lockfile` the first of these in the current directory is read, in the order `pnpm-lock.yaml`, `package-lock.json`, Python, `Cargo.lock`, `yarn.lock`; when more than one is there, the first is checked and one line on stderr names what was not checked, except when only `pnpm-lock.yaml` and `package-lock.json` are there (pass `--lockfile` to choose). The kind is taken from the file name, so a lockfile elsewhere must still be called `uv.lock`, `poetry.lock`, `Cargo.lock` or `yarn.lock`.
 
@@ -214,7 +214,7 @@ Which npm packages count as private:
 
 ### Without a server
 
-Two checks that send nothing and need no secret. Replace each `<40-character commit SHA>` with a commit you have reviewed, and the integrity with the value in the [release notes](https://github.com/ceviora/ceviora/releases) of the version:
+Two checks that send nothing and need no secret. Replace each `<40-character commit SHA>` with a commit you have reviewed. The integrity is the one of the version in `CEVIORA_CLI_VERSION`: check that it is the value in the [release notes](https://github.com/ceviora/ceviora/releases):
 
 ```yaml
 name: ceviora
@@ -228,7 +228,7 @@ permissions:
 
 env:
   CEVIORA_CLI_VERSION: '0.1.0'
-  CEVIORA_CLI_INTEGRITY: 'sha512-<paste the reviewed value>'
+  CEVIORA_CLI_INTEGRITY: 'sha512-C5cAA8RlIneGy9nfwWMCVgriElf1euM8bDAMekJ1GIQUy8tcx2oC5jZ7kCpAuquoKkqYUNkkcnEoXijgtkpgMg=='
 
 jobs:
   ceviora:
@@ -290,7 +290,7 @@ permissions:
 env:
   CEVIORA_CLI_VERSION: '0.1.0'
   # recorded when you reviewed that version (release notes, or computed from a tarball you inspected)
-  CEVIORA_CLI_INTEGRITY: 'sha512-<paste the reviewed value>'
+  CEVIORA_CLI_INTEGRITY: 'sha512-C5cAA8RlIneGy9nfwWMCVgriElf1euM8bDAMekJ1GIQUy8tcx2oC5jZ7kCpAuquoKkqYUNkkcnEoXijgtkpgMg=='
 
 jobs:
   ceviora:

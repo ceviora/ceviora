@@ -2,12 +2,15 @@ name: Scorecard
 
 # Measures this repository with OpenSSF Scorecard. Started by hand; the result stays in the run (its summary and an artifact)
 # and is not sent to the Scorecard API: publish_results is off, and without id-token: write it could not be.
-# The action is a Docker image that action.yaml names by tag: the commit below pins the action, not the image.
+# The action is a Docker image that action.yaml names by tag: the commit below pins the action, not the image. So the run
+# has a token that only reads, and no access to the caches that the other workflows restore (cache-mode).
 
 on:
   workflow_dispatch:
 
 permissions: {}
+
+cache-mode: none
 
 jobs:
   measure:

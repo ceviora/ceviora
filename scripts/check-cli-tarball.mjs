@@ -20,8 +20,8 @@
 //   does not parse is a problem. Every occurrence of the name `createRequire` counts too, except the two lines of the build
 //   banner. A reference built on purpose (`const g = globalThis; g.fetch`, `"fe" + "tch"`, the banner's `require` under another
 //   name (`const q = require; q("net")`), `require("module")._load`) is a known limit
-// - checkBins: each of the six bins starts: `--help` exits 0 for the four that print usage, and exits 0 or 2 for
-//   ceviora-check and ceviora-issues (an unknown option is a usage error, exit 2); a missing module or a syntax error fails
+// - checkBins: each of the six bins starts with `--help`. All of them print usage and exit 0; for ceviora-check and
+//   ceviora-issues, which had no --help before 0.1.0, exit 2 is still let through. A missing module or a syntax error fails
 //   either way
 // Prints one line per problem and exits 1 when there is one, 2 for a usage error, 0 otherwise. Nothing is sent anywhere.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -66,7 +66,7 @@ export const BINS = [
   'ceviora-vendors',
   'ceviora-replay',
 ];
-// ceviora-check and ceviora-issues have no --help: an unknown option is a usage error (exit 2)
+// Before 0.1.0 these two had no --help (exit 2). tests/unit/cli/help-of-check-and-issues.test.ts holds them to exit 0
 const USAGE_ERROR_OK = new Set(['ceviora-check', 'ceviora-issues']);
 export const BROKEN =
   /ERR_MODULE_NOT_FOUND|Cannot find module|SyntaxError|ERR_REQUIRE_ESM/;

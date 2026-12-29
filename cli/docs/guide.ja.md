@@ -80,7 +80,7 @@ GitHub Actions と GitLab CI の外で実行するときは `--ref <branch>` が
 
 `--dry-run` を付けると、送信する内容をそのまま表示して何も送信しません。
 
-`--findings-out <file>` は `ceviora-issues` に渡す検出結果をファイルに書き出します。書き出すのは完全な結果が得られたときだけです。サーバーが 1 回の照合の上限に達したと応答した場合や、検出結果の一覧が件数より少ない場合は一覧が完全ではないためファイルを作らず、その実行では Issue の作成・更新・クローズも行われません。その場合も、見つかった侵害されたバージョンは CI のログ（終了コード 1）と Ceviora の受信箱で確認できます。
+`--findings-out <file>` は `ceviora-issues` に渡す検出結果をファイルに書き出します。書き出すのは完全な結果が得られたときだけです。サーバーが 1 回の照合の上限に達したと応答した場合や、検出結果の一覧に足りないものがある場合（重複を除くと件数に届かない、侵害ありと応答したのに侵害されたバージョンが一覧にない）は一覧が完全ではないためファイルを作らず、その実行では Issue の作成・更新・クローズも行われません。その場合も、見つかった侵害されたバージョンは CI のログ（終了コード 1）と Ceviora の受信箱で確認できます。
 
 サーバーが要求を拒否したときはステータスと一緒に理由を表示します（例: ref の最新の照合とエコシステムが異なる lockfile を送ったときの 422）。
 
@@ -230,7 +230,7 @@ ceviora-replay card --collection collection.json --incident tj-actions-changed-f
 
 ### サーバーを使わない場合
 
-何も送信せずシークレットも必要としない 2 つの検査です。`<40-character commit SHA>` はそれぞれ自分で確認したコミットの SHA（40 桁）に、integrity はそのバージョンの[リリースノート](https://github.com/ceviora/ceviora/releases)にある値に置き換えてください。
+何も送信せずシークレットも必要としない 2 つの検査です。`<40-character commit SHA>` はそれぞれ自分で確認したコミットの SHA（40 桁）に置き換えてください。integrity は `CEVIORA_CLI_VERSION` のバージョンの値です。[リリースノート](https://github.com/ceviora/ceviora/releases)の値と同じことを確かめてください。
 
 ```yaml
 name: ceviora
@@ -244,7 +244,7 @@ permissions:
 
 env:
   CEVIORA_CLI_VERSION: '0.1.0'
-  CEVIORA_CLI_INTEGRITY: 'sha512-<paste the reviewed value>'
+  CEVIORA_CLI_INTEGRITY: 'sha512-C5cAA8RlIneGy9nfwWMCVgriElf1euM8bDAMekJ1GIQUy8tcx2oC5jZ7kCpAuquoKkqYUNkkcnEoXijgtkpgMg=='
 
 jobs:
   ceviora:
@@ -306,7 +306,7 @@ permissions:
 env:
   CEVIORA_CLI_VERSION: '0.1.0'
   # そのバージョンを確認したときに記録した値（リリースノートの値か、中身を確認した tarball から計算した値）
-  CEVIORA_CLI_INTEGRITY: 'sha512-<paste the reviewed value>'
+  CEVIORA_CLI_INTEGRITY: 'sha512-C5cAA8RlIneGy9nfwWMCVgriElf1euM8bDAMekJ1GIQUy8tcx2oC5jZ7kCpAuquoKkqYUNkkcnEoXijgtkpgMg=='
 
 jobs:
   ceviora:

@@ -62,7 +62,7 @@
 - cleanup の段 `vendor_incidents` は、ほかの段と同じく独立（失敗しても残りは実行し、最後に job が失敗で終わる）。ID チャンクで削除し、select と delete に同じ条件を入れる（select と delete の間に確定した・対応された行は消さない）。
 - ログ: `logger.info('suspected incident retention', { stage, deleted, cutoff, retentionDays })`。題名・リンクは出さない。
 - 365 日を過ぎた事案の表示は、チームの一覧（`listTeamIncidents`）と未対応の受信箱（`listTeamOpenIncidents`）の両方で、確認したチーム以外には出さない。通知（新しい事案の配信）は、公開から 14 日以内の事案だけが対象（`NOTICE_MAX_AGE_MS`、`app/lib/vendors/notify.ts`）なので、古い事案は通知されない。なお 7 日（`NEWS_LOOKBACK_MS`、`app/lib/vendors/incidents.ts`）は別の期間で、事案を作るために記事（`security_news`、作成時刻）を照合する対象期間である。
-- 事案が消えた後、同じ記事がまだ `security_news` に残っていて照合の対象期間（7 日）に入ることはない（365 日 > 90 日 > 7 日）。
+- 事案が消えた後、同じ記事がまだ `security_news` に残っていて照合の対象期間（90 日）に入ることはない（どちらも `createdAt` から 90 日で、事案の 365 日より短い）。
 - バックアップには、そのバックアップを保つ期間だけ残る。バックアップから復元した後は、cleanup を一度手で流す。
 - 抜粋・本文・著者名を持っていた列（`description`・`content`・`metadata`）は、schema から消した（2026-12-23 と 2026-12-24）。2026-11-14 より前に取ったバックアップを復元すると、その本文が列ごと戻りうる。復元した後は、`prisma db push` で schema を今の形にする。表の owner の role で流す（本番寄りの構成では compose の `migrate` service）。列を消す前に確認を求められる。端末が無いときは確認の代わりにエラーで止まり、本文は残る。許可するのは、警告に出る列がこの 3 つ（と、その版で消すと決めた列）だけのときに限り、終わったら 3 列が無いことを確かめる。**2026-12-11 より前の dump は、`security_news` に `vector` 型の列を持つ**。復元の前に、管理の role で拡張を作る（`CREATE EXTENSION vector`。pgvector 入りの image が要る）。作らないと、復元の後に表が丸ごと無く、次の `prisma db push` が空の表を作る。作っておけば、拡張の owner についてのエラーが 1 件残るだけで、行は入る。このために `ceviora_migrate` の権限を上げない。終わったら、`security_news` の行数を元と比べる。
 

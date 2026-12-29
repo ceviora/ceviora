@@ -190,8 +190,11 @@ export function findingsFromVerdict(verdict) {
       f.ecosystem,
       `${f.name}@${f.version}`,
     ]);
-    if (!key || out.has(key)) continue;
     const malicious = f.isMalicious === true;
+    const before = out.get(key);
+    // Listed as compromised and as only vulnerable: compromised, whatever the order, so that its Issue is not closed
+    if (!key || (before && (!malicious || before.severity === 'critical')))
+      continue;
     const name = oneLine(`${f.name}@${f.version}`, 150);
     const advisory = oneLine(f.advisoryId, 80);
     const via = originsText(verdict.originsOf?.(f));

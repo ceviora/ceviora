@@ -120,7 +120,7 @@ Fails when the lockfile resolves a compromised package version. Exit: 0 pass, 1 
   --index-mirror <url>     a mirror of PyPI (repeatable)
   --crates-io-mirror       the source that replaces crates.io holds only its crates
   --fail-on-vulnerable     also fail on known vulnerabilities
-  --fail-on <severity>     also fail on this severity or higher: critical, high, moderate or low
+  --fail-on <severity>     also fail on this severity or higher, or an unknown one: critical, high, moderate or low
   --on-error <fail|warn>   when the check cannot be made (default: fail)
   --findings-out <path>    write the findings for ceviora-issues
   --dry-run                print what would be sent, and send nothing

@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- SaaS vendor breach notices: more headlines about a breach are recognised (a hack, data theft, extortion, data exposure), and a vendor that a team adds later is matched with the news of the last 90 days instead of 7. A notice is still made only for news published in the last 14 days.
+- `ceviora-check --findings-out`: an advisory that the server lists for one version both as compromised and as only vulnerable is written as compromised, whatever the order.
+
 ## [0.1.0]
 
 ### Added

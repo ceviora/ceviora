@@ -21,7 +21,11 @@ import {
   type FetchFeedOptions,
   type FeedItem,
 } from './feed';
-import { titleMatchesVendorIncident } from './match';
+import {
+  mentionsAlias,
+  newsSaysIncident,
+  titleMatchesVendorIncident,
+} from './match';
 import {
   cleanSourceKey,
   cleanTitle,
@@ -42,8 +46,12 @@ import {
  */
 export const UNDATED = new Date(0);
 
-/** News older than this (by creation in our database) is not looked at again. */
-export const NEWS_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * How far back the stored news is read (by creation in our database). Long, because a vendor that is added or a term that is
+ * new meets news that was stored before it: the breach of last month must be on the screen of a team that picks the vendor
+ * today. It does not announce old news: a notice is made only within NOTICE_MAX_AGE_MS of the publication (notify.ts).
+ */
+export const NEWS_LOOKBACK_MS = 90 * 24 * 60 * 60 * 1000;
 export const NEWS_BATCH = 1000;
 
 export interface ParsedVendor {
@@ -264,26 +272,36 @@ export async function ingestVendorNews(
         createdAt: { gte: since },
         source: { registeredAt: { not: null } },
       },
-      select: { id: true, title: true, url: true, publishedAt: true },
+      select: {
+        id: true,
+        title: true,
+        url: true,
+        publishedAt: true,
+        createdAt: true,
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: batch,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
+    // Few titles say that something happened: only those are compared with every vendor
+    const incidents = news.flatMap(item => {
+      const title = cleanTitle(item.title);
+      return title && newsSaysIncident(title) ? [{ item, title }] : [];
+    });
     for (const vendor of vendors) {
       const rows: Array<IncidentCandidate & { newsId: string }> = [];
-      for (const item of news) {
-        const title = cleanTitle(item.title);
-        if (!title || !titleMatchesVendorIncident(title, vendor.aliases))
-          continue;
+      for (const { item, title } of incidents) {
+        if (!mentionsAlias(title, vendor.aliases)) continue;
         rows.push({
           newsId: item.id,
           sourceKey: `news:${item.id}`,
           sourceUrl: httpsUrlOrNull(item.url) ?? '',
           title,
+          // A date in the future is a mistake of the feed: the article was there when it was stored, however long ago
           publishedAt:
             item.publishedAt.getTime() <= now.getTime()
               ? item.publishedAt
-              : now,
+              : new Date(Math.min(item.createdAt.getTime(), now.getTime())),
         });
       }
       candidates += rows.length;
