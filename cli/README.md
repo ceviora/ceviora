@@ -13,7 +13,7 @@
 | `ceviora-vendors`     | Guesses which SaaS vendors the repository uses                                | Nothing                           |
 | `ceviora-replay`      | Builds an incident card: affected runs, secret names in scope, what to revoke | GitHub API (with your token)      |
 
-Requires Node.js 22.23.4 or later in the 22 line, 24.22.1 or later in the 24 line, or 26.15.1 or later; use the latest release of your line. Earlier releases have serious vulnerabilities: **in 26 before 26.15.1, malformed JSON can corrupt the memory of the process** ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)), and these commands read lockfiles that a pull request can change. `ceviora-workflows`, `ceviora-credentials`, `ceviora-vendors` and `ceviora-replay` print their usage with `--help` (exit 0). `ceviora-check` and `ceviora-issues` have no `--help`: an unknown option exits 2, so their options are the ones listed under "Commands and exit codes" below.
+Requires Node.js 22.23.4 or later in the 22 line, 24.22.1 or later in the 24 line, or 26.15.1 or later; use the latest release of your line. Earlier releases have serious vulnerabilities: **in 26 before 26.15.1, malformed JSON can corrupt the memory of the process** ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)), and these commands read lockfiles that a pull request can change. Every command prints its usage with `--help` (exit 0). `ceviora-check` and `ceviora-issues` do so only when it is the only argument; anywhere else it is an unknown option or the value of one.
 
 ## Try it
 

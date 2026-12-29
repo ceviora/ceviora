@@ -24,7 +24,8 @@ set -o pipefail
 # No other command here: "Docker is missing" has to be said on a computer that lacks more than Docker
 ROOT=${BASH_SOURCE[0]}
 case $ROOT in */*) ROOT=${ROOT%/*}/ ;; *) ROOT=. ;; esac
-ROOT=$(cd "$ROOT" 2>/dev/null && pwd) || {
+# CDPATH would send a relative path elsewhere (and print it); -- is for a directory that starts with a dash
+ROOT=$(CDPATH= cd -- "$ROOT" 2>/dev/null && pwd) || {
   echo "ceviora: cannot find its own directory" >&2
   exit 1
 }

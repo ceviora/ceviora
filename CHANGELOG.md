@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.0]
+
 ### Added
 
 - `./ceviora demo`, which starts Ceviora with made-up sample data, and `./ceviora setup`, which sets up a server, each with one command and in English or Japanese. They need Docker only. `CEVIORA_DEFAULT_LOCALE` sets the language of the screens for a browser that has not chosen one.

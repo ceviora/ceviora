@@ -15,7 +15,7 @@
 
 Node.js は 22 系の 22.23.4 以降、24 系の 24.22.1 以降、または 26.15.1 以降が必要です。使用する系列の最新版を使ってください。これより前のリリースには重大な脆弱性があります。**26 系の 26.15.1 より前では、不正な形式の JSON によってプロセスのメモリが破壊されることがあります**（[CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)）。この CLI が読み取る lockfile は、プルリクエストで書き換えられる可能性のあるファイルです。
 
-`ceviora-workflows`・`ceviora-credentials`・`ceviora-vendors`・`ceviora-replay` は `--help` で使い方を表示します（終了コード 0）。`ceviora-check` と `ceviora-issues` に `--help` はなく、未知のオプションを渡すと終了コード 2 で終了します。この 2 つのオプションは[コマンドと終了コード](#コマンドと終了コード)に記載しています。
+どのコマンドも `--help` で使い方を表示します（終了コード 0）。`ceviora-check` と `ceviora-issues` では、引数が `--help` だけのときに表示します。ほかの引数と一緒に渡すと、未知のオプションか、直前のオプションの値として扱います。
 
 ## 試す
 

@@ -108,6 +108,25 @@ const EXIT_FAIL = 1;
 const FAIL_ON_SEVERITIES = ['critical', 'high', 'moderate', 'low'];
 const EXIT_UNCHECKED = 2;
 const TIMEOUT_MS = 30_000;
+const USAGE = `Usage: CEVIORA_URL=<url> CEVIORA_TOKEN=<token> ceviora-check [options]
+
+Fails when the lockfile resolves a compromised package version. Exit: 0 pass, 1 found, 2 could not be checked.
+
+  --lockfile <path>        the lockfile (default: the first one found in this directory)
+  --ref <ref>              branch or tag (default: from GitHub Actions or GitLab CI)
+  --commit <sha>           commit (default: from GitHub Actions or GitLab CI)
+  --exclude-scope <@s>     never send packages of this scope (repeatable)
+  --registry-mirror <url>  a mirror of the public npm registry (repeatable)
+  --index-mirror <url>     a mirror of PyPI (repeatable)
+  --crates-io-mirror       the source that replaces crates.io holds only its crates
+  --fail-on-vulnerable     also fail on known vulnerabilities
+  --fail-on <severity>     also fail on this severity or higher: critical, high, moderate or low
+  --on-error <fail|warn>   when the check cannot be made (default: fail)
+  --findings-out <path>    write the findings for ceviora-issues
+  --dry-run                print what would be sent, and send nothing
+
+What is sent, and examples: https://github.com/ceviora/ceviora/blob/main/cli/README.md
+`;
 
 export function parseArgs(argv, env = {}) {
   const options = {
@@ -962,12 +981,22 @@ function contradicts(verdict) {
 }
 
 /**
- * Whether the list has at least as many findings as the counts say. The findings file is written from the list, and the
- * Issue of a finding that is missing from it is closed.
+ * Whether the list has every finding the answer speaks of: as many as the counts say, and a compromised version when the
+ * status says so. The findings file is written from the list, and the Issue of a finding that is missing from it is closed.
+ * The server names an advisory once per package version, so a repeated finding does not stand in for a missing one.
  */
-function listsAllCounted({ findings, malicious = 0, vulnerable = 0 }) {
-  const bad = findings.filter(f => f.isMalicious).length;
-  return bad >= malicious && findings.length - bad >= vulnerable;
+function listsAllCounted({ status, findings, malicious = 0, vulnerable = 0 }) {
+  const distinct = isMalicious =>
+    new Set(
+      findings
+        .filter(f => f.isMalicious === isMalicious)
+        .map(f =>
+          JSON.stringify([f.advisoryId, f.ecosystem, f.name, f.version])
+        )
+    ).size;
+  const bad = distinct(true);
+  if (status === 'compromised' && bad === 0) return false;
+  return bad >= malicious && distinct(false) >= vulnerable;
 }
 
 /**
@@ -1014,7 +1043,7 @@ export function exitCodeFor(
 function writeFindings(file, verdict) {
   if (!listsAllCounted(verdict)) {
     process.stdout.write(
-      'The answer lists fewer findings than it counts: no findings file is written for this run (no Issue is opened, updated or closed).\n'
+      'The answer lists fewer findings than it says it found: no findings file is written for this run (no Issue is opened, updated or closed).\n'
     );
     return;
   }
@@ -1033,6 +1062,11 @@ export async function main(
   env = process.env,
   fetchImpl = globalThis.fetch
 ) {
+  // Only on its own: as the value of an option (a branch may be called --help) it must not end a check with 0
+  if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
+    process.stdout.write(USAGE);
+    return EXIT_PASS;
+  }
   let options;
   try {
     options = parseArgs(argv, env);

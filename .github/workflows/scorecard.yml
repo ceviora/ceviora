@@ -1,0 +1,45 @@
+name: Scorecard
+
+# Measures this repository with OpenSSF Scorecard. Started by hand; the result stays in the run (its summary and an artifact)
+# and is not sent to the Scorecard API: publish_results is off, and without id-token: write it could not be.
+# The action is a Docker image that action.yaml names by tag: the commit below pins the action, not the image.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  measure:
+    name: Measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: scorecard.json
+          results_format: json
+          publish_results: false
+
+      - name: Show the score
+        run: |
+          set -euo pipefail
+          jq -r '"Score: \(.score) / 10", "", "| Check | Score | Reason |", "| --- | --- | --- |",
+            (.checks[] | "| \(.name) | \(if .score < 0 then "not measured" else .score end) | \(.reason | gsub("[|\r\n]"; " ")) |")' \
+            scorecard.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the result
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: scorecard
+          path: scorecard.json
+          if-no-files-found: error
+          retention-days: 30

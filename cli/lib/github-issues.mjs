@@ -179,6 +179,17 @@ export function buildIssues(findings, source) {
 
 // ---------------------------------------------------------------------------------------------- environment
 
+const USAGE = `Usage: GITHUB_TOKEN=<token> ceviora-issues sync --input <findings.json> --source <source> [options]
+
+Opens, updates and closes the GitHub Issues of the findings, from a CI job. Exit: 0 done or skipped, 2 wrong usage.
+
+  --input <path>       the findings file (ceviora-check --findings-out)
+  --source <source>    ${SOURCES.join(', ')}
+  --bot-login <login>  the bot that owns the Issues (default: ${DEFAULT_BOT_LOGIN})
+  --allow-public       also open Issues in a public repository
+
+Details: https://github.com/ceviora/ceviora/blob/main/cli/README.md`;
+
 export function parseArgs(argv) {
   const options = {
     command: null,
@@ -510,6 +521,10 @@ export async function main(
     return EXIT_OK;
   };
 
+  if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
+    out(USAGE);
+    return EXIT_OK;
+  }
   let options;
   try {
     options = parseArgs(argv);
