@@ -106,7 +106,10 @@ const CJK =
 /** Letters and digits of a script written with spaces. CJK text has no spaces, so it needs no boundary: see below. */
 const isLatinWord = (c: string) => WORD.test(c) && !CJK.test(c);
 
-/** Lower-cased by code point rules (no locale), NFC, with the same cleaning as a stored title. */
+/**
+ * Lower-cased by code point rules (no locale), NFC, with the same cleaning as a stored title. Every run of spaces, of any
+ * kind (no-break, ideographic), is one plain space.
+ */
 function fold(text: string): string {
   return cleanText(text)
     .replace(/\p{Zs}+/gu, ' ')

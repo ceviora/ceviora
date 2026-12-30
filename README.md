@@ -18,7 +18,8 @@ In a new, empty directory, with [Node.js](https://nodejs.org/) 22, 24 or 26 (the
 npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.0 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
-You see the answer for a made-up repository. Nothing is sent, and no token is needed.
+You see the answer for a made-up repository. The demo sends nothing and needs no token.
+See the same case as a chart at [ceviora.regalia-jp.io](https://ceviora.regalia-jp.io).
 
 To see the dashboard with sample data, with Git and Docker (tested on Linux; written for macOS and WSL too, but not tried there yet):
 

@@ -18,7 +18,8 @@
 npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.0 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
-架空のリポジトリを調べた結果が表示されます。トークンは不要で、何も送信しません。
+架空のリポジトリを調べた結果が表示されます。デモは何も送信せず、トークンも不要です。
+同じ事例の調査結果を [ceviora.regalia-jp.io](https://ceviora.regalia-jp.io/ja/) に図で掲載しています。
 
 サンプルデータ入りのダッシュボードも試せます。Git と Docker が必要です（Linux で動作確認済み。macOS と WSL は未確認）。
 
