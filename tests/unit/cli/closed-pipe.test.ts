@@ -124,4 +124,19 @@ describe('when nobody reads the output any more', () => {
     });
     expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
   });
+
+  it('ceviora-check started by its file keeps its code when nobody reads the errors', async () => {
+    const code = await new Promise<number | null>((done, failed) => {
+      const child = spawn(
+        process.execPath,
+        [join(cli, 'ceviora-check.mjs'), '--no-such-option'],
+        { stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+      child.stdout.resume();
+      child.stderr.destroy();
+      child.on('error', failed);
+      child.on('close', done);
+    });
+    expect(code).toBe(2);
+  });
 });

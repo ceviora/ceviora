@@ -184,9 +184,13 @@ function answer(secrets) {
       .map(s => s.name)
       .join(', ') || 'none';
   const open = s => s.rotatedAfterPeriod !== true;
+  // The order stands first: a reader who stops at the names would begin with the tokens.
   return [
+    'Before you revoke a token, follow the order of the steps in the card below: this malware deletes the home',
+    'directory when a GitHub token that it stole stops working.',
+    '',
     'Answer:',
-    `  Replace now (an affected job used it, not updated since): ${names(s => s.tier === 'certain' && open(s))}`,
+    `  To be rotated (an affected job used it, not updated since): ${names(s => s.tier === 'certain' && open(s))}`,
     `  Consider too, to be safe (no affected job refers to it; upper bound, not updated since): ${names(s => s.tier !== 'certain' && open(s))}`,
     `  Already updated after the incident: ${names(s => !open(s))}`,
   ];

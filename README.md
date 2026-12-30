@@ -4,7 +4,7 @@ English | [日本語](./README.ja.md)
 
 **A package or a GitHub Action you use was compromised. Which of your secrets do you have to replace?**
 
-Ceviora looks through your GitHub Actions history and answers that. It is open source (MIT), and you need no account.
+Ceviora looks through your GitHub Actions history and answers that. It is open source (MIT), runs on your computer, and needs no Ceviora account.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![CI](https://github.com/ceviora/ceviora/actions/workflows/ci.yml/badge.svg)](https://github.com/ceviora/ceviora/actions/workflows/ci.yml)
@@ -52,7 +52,7 @@ In the directory where you installed the CLI:
 
 Both run on your computer and send nothing.
 
-After a breach, `ceviora-replay` gives you a list like this:
+After a breach, `ceviora-replay` reads your GitHub Actions history from the GitHub API, with a [read-only token](./docs/after-a-breach.md) that you create, and gives you a list like this:
 
 <details>
 <summary>Example output (excerpt)</summary>

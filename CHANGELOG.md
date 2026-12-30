@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.2]
+
+### Changed
+
+- `ceviora-replay demo` says to follow the order of the steps before it names the secrets, and calls them "To be rotated" instead of "Replace now": the malware of this incident leaves a program that deletes the home directory when a GitHub token it stole is revoked. The card is unchanged.
+
 ### Fixed
 
 - A command whose output is cut short (`ceviora-replay demo | head`) ends without a stack trace, and with the exit code of what it found.

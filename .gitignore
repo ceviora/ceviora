@@ -170,3 +170,5 @@ dist/third-party-licenses.txt
 !scripts/env-example-exempt.txt
 !scripts/env-undocumented.txt
 !oss/*.txt
+# The articles of the landing page: their names are about secrets and tokens
+!landing-page/src/articles/*.md

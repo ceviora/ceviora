@@ -4,7 +4,7 @@
 
 **侵害された依存パッケージや GitHub Actions のアクションの影響を調べ、ローテーションすべきシークレットを洗い出します。**
 
-影響を受けた実行とそこで使われていたシークレットを GitHub Actions の実行履歴から一覧にします。オープンソース（MIT ライセンス）でアカウント登録は不要です。
+影響を受けた実行とそこで使われていたシークレットを GitHub Actions の実行履歴から一覧にします。オープンソース（MIT ライセンス）で、手元の PC で動きます。Ceviora への登録は不要です。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![CI](https://github.com/ceviora/ceviora/actions/workflows/ci.yml/badge.svg)](https://github.com/ceviora/ceviora/actions/workflows/ci.yml)
@@ -52,7 +52,7 @@ CLI をインストールしたディレクトリで実行します。
 
 どちらもローカルで動作し、外部には何も送信しません。
 
-侵害が起きたら `ceviora-replay` で次のような一覧を作成します。
+侵害が起きたら `ceviora-replay` で次のような一覧を作成します。GitHub Actions の実行履歴を GitHub API から読み取るため、自分で作成した[読み取り専用のトークン](./docs/after-a-breach.ja.md)が必要です。
 
 <details>
 <summary>出力例（抜粋）</summary>
