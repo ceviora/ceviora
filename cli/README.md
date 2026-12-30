@@ -20,7 +20,7 @@ Requires Node.js 22.23.4 or later in the 22 line, 24.22.1 or later in the 24 lin
 One command, in a directory outside your repositories. No server, no account and no token:
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.0 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.1 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
 The demo runs on made-up data and makes no network call. Then check a repository of yours; neither command sends anything:
@@ -41,7 +41,7 @@ Pin the exact version and check the bytes you downloaded against a recorded inte
 ```sh
 (
   set -e
-  V=0.2.0
+  V=0.2.1
   EXPECTED='sha512-<the value you recorded when you reviewed this version>'
   dir="$(mktemp -d)"; cd "$dir"
   npm pack "@ceviora/cli@${V}" --json --ignore-scripts --registry=https://registry.npmjs.org/ > pack.json
@@ -227,8 +227,8 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.0'
-  CEVIORA_CLI_INTEGRITY: 'sha512-YtDJH7rohhj1kNKrCjC+rPkU+slJeo6wceavyNWqSs7F9MK/uR+7jyvjVS8AKWDdAz4JKU981qMcy3d0TqZcYA=='
+  CEVIORA_CLI_VERSION: '0.2.1'
+  CEVIORA_CLI_INTEGRITY: 'sha512-O+zSsvn1OYegzScwAF0rTJ6GoOT+JFiSU8K2VF6mqBRr6SYtpqAXcfj/lsrpsbeB6oTmzM5SxzD54NLP/HDSaw=='
 
 jobs:
   ceviora:
@@ -288,9 +288,9 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.0'
+  CEVIORA_CLI_VERSION: '0.2.1'
   # recorded when you reviewed that version (release notes, or computed from a tarball you inspected)
-  CEVIORA_CLI_INTEGRITY: 'sha512-YtDJH7rohhj1kNKrCjC+rPkU+slJeo6wceavyNWqSs7F9MK/uR+7jyvjVS8AKWDdAz4JKU981qMcy3d0TqZcYA=='
+  CEVIORA_CLI_INTEGRITY: 'sha512-O+zSsvn1OYegzScwAF0rTJ6GoOT+JFiSU8K2VF6mqBRr6SYtpqAXcfj/lsrpsbeB6oTmzM5SxzD54NLP/HDSaw=='
 
 jobs:
   ceviora:

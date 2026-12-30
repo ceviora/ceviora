@@ -15,7 +15,7 @@ Ceviora looks through your GitHub Actions history and answers that. It is open s
 In a new, empty directory, with [Node.js](https://nodejs.org/) 22, 24 or 26 (the latest release of each):
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.0 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.1 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
 You see the answer for a made-up repository. The demo sends nothing and needs no token.
