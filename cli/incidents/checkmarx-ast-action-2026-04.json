@@ -25,7 +25,7 @@
       "text": "Stop new runs of the workflows the card lists until the action is pinned or removed."
     },
     {
-      "text": "Pin Checkmarx/ast-github-action to the commit of 2.3.36 (e3f1356c077fcb2ad2062ccc8c9f1631bae59128), or remove it, in every workflow the card lists."
+      "text": "Pin Checkmarx/ast-github-action to the commit of 2.3.49 (35c983073232cb7a26d19c5c9726a75b35c964e6), or remove it, in every workflow the card lists."
     },
     {
       "text": "Revoke npm publish and automation tokens of the accounts that ran affected jobs.",
@@ -45,13 +45,14 @@
   "sources": [
     {
       "url": "https://checkmarx.com/blog/ongoing-security-updates/",
-      "retrievedAt": "2026-12-28"
+      "retrievedAt": "2026-12-30"
     }
   ],
   "unverified": [
     "period: Checkmarx gives 14:17:59 to 15:41:31 UTC on April 22, 2026. The times here have a margin.",
+    "Checkmarx names 2.3.35 as the malicious tag. Its advice on rotating credentials also lists 2.3.36 (commit e3f1356c077fcb2ad2062ccc8c9f1631bae59128, released after the period), and does not say whether it is affected or the clean release. This definition matches 2.3.35 only.",
     "match.action.maliciousShas is absent: Checkmarx does not publish the commit. A run pinned to a commit SHA is reported as safe, so check that the SHA is not the one 2.3.35 had in the period.",
-    "Other Checkmarx artifacts were compromised in March and April 2026 (the kics action and images). They are separate and not part of this definition.",
+    "This action was compromised in March 2026 too: Checkmarx names the main branch, floating references and a version that it writes as 3.32. The kics action (March) and the KICS images (April) were compromised as well. None of these are part of this definition.",
     "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
     "variants.wiper is false because no source reports a wipe.",
     "variants.selfPropagating is false because no source says that it spreads by itself."

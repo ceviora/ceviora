@@ -39,7 +39,7 @@
       "link": "https://github.com/settings/tokens"
     },
     {
-      "text": "Rotate the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
+      "text": "Rotate every secret of the repository, also those that the card does not list, and the cloud and registry credentials in the card (most privileged first: cloud roles and OIDC trust, then publish tokens, then deploy keys, then the rest). Create the new value first, deploy it, then revoke the old one."
     },
     {
       "text": "Review the activity in the period (see the checks below) and run the card again with --inventory to confirm every secret in scope was updated after the period."
@@ -62,8 +62,9 @@
   "unverified": [
     "match.partial is true: the maintainers say that a compromised token was removed, without naming the versions; this is the one OSV lists.",
     "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
-    "Version 5.8.3-onf-rt1, published the same day with the tag redteam, may be a test. The maintainers have not said, and it is not part of this definition.",
-    "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
+    "Version 5.8.3-onf-rt1 was published the same day with the tag redteam. The maintainers have not said what it is, and it is not part of this definition.",
+    "What the code reads: the maintainers, OSV and the GitHub advisory do not say. The advisory asks to rotate all secrets of the computer; a stolen GitHub token that can write reaches every secret of the repository. A longer report by a third party in the issue is not confirmed and not used here.",
+    "variants.readsRunnerMemory is false because the maintainers, OSV and the GitHub advisory do not say that it does, not because it was ruled out.",
     "variants.wiper is false because no source used here reports a wipe.",
     "variants.selfPropagating is false because no source says that it spreads by itself."
   ],

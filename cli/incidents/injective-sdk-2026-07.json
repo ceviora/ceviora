@@ -63,9 +63,9 @@
     }
   ],
   "unverified": [
-    "match.partial is true: the maintainers deprecated \"the v1.20.21 packages\" without a list. Seventeen more @injectivelabs packages had this version and were removed; no source used here says that they are malicious.",
+    "match.partial is true: the maintainers deprecated \"the v1.20.21 packages\" without a list. Seventeen more @injectivelabs packages had this version and were removed. OSV says that they have no malicious code of their own, but bring in sdk-ts 1.20.21.",
     "period.end: when the versions were removed is not published; the end is a margin assumed by this definition.",
-    "OSV says that the version sends the key of a wallet when one is created or used, not when it is installed.",
+    "OSV says that the version sends the key of a wallet when one is created or used, not when it is installed. In the code of the SDK, PrivateKey.generate and MsgBroadcasterWithPk (with a key as text) reach the same calls.",
     "variants.readsRunnerMemory is false because no source says that it does, not because it was ruled out: code that runs in a job can read what the runner holds. If in doubt, rotate every secret of the repository.",
     "variants.wiper is false because no source used here reports a wipe.",
     "variants.selfPropagating is false because no source says that it spreads by itself."

@@ -21,7 +21,7 @@
       "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
     },
     {
-      "text": "Take @wppconnect-team/wppconnect 2.4.6 or later and @wppconnect/server 2.10.93 or later, and rebuild the lockfile and the CI cache."
+      "text": "Take @wppconnect-team/wppconnect 2.4.8 or later and @wppconnect/server 2.10.103 or later, and rebuild the lockfile and the CI cache."
     },
     {
       "text": "End the WhatsApp sessions of the affected machines and link the devices again."
@@ -50,15 +50,15 @@
   "sources": [
     {
       "url": "https://github.com/wppconnect-team/wppconnect/issues/2968",
-      "retrievedAt": "2026-12-28"
+      "retrievedAt": "2026-12-30"
     },
     {
       "url": "https://osv.dev/vulnerability/MAL-2026-20044",
-      "retrievedAt": "2026-12-28"
+      "retrievedAt": "2026-12-30"
     },
     {
       "url": "https://osv.dev/vulnerability/MAL-2026-20043",
-      "retrievedAt": "2026-12-28"
+      "retrievedAt": "2026-12-30"
     }
   ],
   "unverified": [

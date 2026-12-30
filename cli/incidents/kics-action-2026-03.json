@@ -55,7 +55,7 @@
     "period: Checkmarx gives 12:58 to 16:50 UTC on March 23, 2026, and says on the same page that the start is still being examined. The definition starts at 00:00 UTC and has a margin at the end.",
     "match.action.mutableRefsAffected: Checkmarx says that every tag of that time and the main branch were affected.",
     "match.action.maliciousShas is absent: Checkmarx does not publish the commit. A run pinned to a commit SHA is reported as safe, so check that the SHA is not one that was read from a moved tag.",
-    "Checkmarx/ast-github-action was compromised in the same period, but the affected references are not clearly published. This definition does not match it.",
+    "Checkmarx/ast-github-action was compromised in the same period: Checkmarx names the main branch, floating references and a version that it writes as 3.32. This definition does not match it: check its runs by hand.",
     "variants.readsRunnerMemory is true because the report in the issue, written by a user, says so. Checkmarx says that the code was designed to take environment variables and secrets, and does not speak of the memory of the runner.",
     "variants.wiper is false because no source used here reports a wipe.",
     "variants.selfPropagating is false because no source says that it spreads by itself.",

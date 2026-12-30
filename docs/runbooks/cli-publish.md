@@ -43,6 +43,7 @@ On macOS or with zsh: the blocks below have comments, which an interactive zsh d
    It also scans `dist/*.mjs` (the bundles, third-party code included): no `child_process`, no HTTP client or socket module (`http`, `https`, `http2`, `net`, `tls`, `dgram`, `dns`, `undici`), no `WebSocket` or `XMLHttpRequest`, no `process.binding`, no `createRequire` other than the two lines of the build banner, and the name `fetch` only in `ceviora-replay.mjs` (at most one use; it is counted in a TypeScript parse, so an alias, a default parameter or a property key counts too, while a reference built indirectly on purpose (`const g = globalThis; g.fetch`, `"fe" + "tch"`, the banner's `require` under another name (`const q = require; q("net")`), `require("module")._load`) is not found). The count needs typescript (the test job installs it): `--no-fetch-count` leaves it out, as the build job does. A difference from "What is sent, and what is not" in `cli/README.md` means do not publish.
 
 8. `pnpm audit --audit-level=high` and `trivy fs --severity HIGH,CRITICAL .` have not increased from the baseline. `cli/` has no runtime dependencies (`dependencies: {}`). The `yaml` (ISC) that goes into the bundle is pinned by `pnpm-lock.yaml`, and its licence goes into `dist/LICENSE.yaml`.
+9. **The articles of the landing page about the same incidents are audited.** An article and its definition state the same facts, and a published version cannot be replaced. Audit both before the push to the public repo, and correct both.
 
 ## 1. Versioning
 

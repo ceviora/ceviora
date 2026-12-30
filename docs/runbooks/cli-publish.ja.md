@@ -43,6 +43,7 @@ macOS や zsh を使うとき: 下のブロックにはコメントがあり、�
    あわせて `dist/*.mjs`（第三者の依存を含む bundle）を走査し、`child_process`・HTTP client と socket の module（`http`・`https`・`http2`・`net`・`tls`・`dgram`・`dns`・`undici`）・`WebSocket`・`XMLHttpRequest` が無いこと、`process.binding` が無いこと、build の banner の 2 行以外の `createRequire` が無いこと、名前 `fetch` は `ceviora-replay.mjs` にだけ（1 件まで。TypeScript の parser で数えるので、別名・既定値の引数・property の key も数える。意図して間接に組んだ参照（`const g = globalThis; g.fetch`、`"fe" + "tch"`、banner の `require` の別名（`const q = require; q("net")`）、`require("module")._load`）は拾わない）あることを確かめる。数えには typescript が要る（test job は入れる）。`--no-fetch-count` は数えを省く（build job はこれを付ける）。`cli/README.md` の「What is sent, and what is not」と食い違えば publish しない。
 
 8. `pnpm audit --audit-level=high` と `trivy fs --severity HIGH,CRITICAL .` が baseline から増えていない。`cli/` に実行時の依存は無い（`dependencies: {}`）。bundle に入る `yaml`（ISC）は `pnpm-lock.yaml` で固定され、`dist/LICENSE.yaml` に licence が入る。
+9. **同じ事案を扱う LP の記事の監査が済んでいる。** 記事と定義は同じ事実を扱い、公開した版は差し替えられない。公開 repo へ push する前に両方を監査し、両方を直す。
 
 ## 1. 版の付け方
 

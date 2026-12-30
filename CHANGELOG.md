@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.1]
+
+### Changed
+
+- The definition `wppconnect-2026-11` recommends wppconnect 2.4.8 and server 2.10.103 or later, which have provenance on npm, instead of 2.4.6 and 2.10.93.
+- The definitions `bee-js-2026-11` and `openapi-react-query-codegen-2026-08` also name the releases from after the incident (14.0.0 and 3.1.0 or later), beside the last ones from before it.
+- The definition `checkmarx-ast-action-2026-04` pins the action to the commit of 2.3.49, the newest release, instead of 2.3.36.
+- The definition `subql-common-2026-10` asks to rotate every secret of the repository, and the notes of `keyv-cacheable-2026-08`, `injective-sdk-2026-07`, `checkmarx-ast-action-2026-04` and `kics-action-2026-03` say more exactly what the sources say and do not say.
+- The first step of `tensorlake-2026-10` that is about gh-token-monitor links the advisory. What the definitions match is unchanged.
+
+### Fixed
+
+- `ceviora-replay --help` fits in 120 columns.
+
 ## [0.2.0]
 
 ### Changed

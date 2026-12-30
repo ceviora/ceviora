@@ -32,7 +32,7 @@
       "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
     },
     {
-      "text": "Pin @7nohe/openapi-react-query-codegen to 3.0.2 and reinstall from a clean lockfile."
+      "text": "Pin @7nohe/openapi-react-query-codegen to 3.0.2, or take 3.1.0 or later, and reinstall from a clean lockfile."
     },
     {
       "text": "Treat every machine and self-hosted runner that installed an affected version as compromised: rebuild it, and rotate from another machine."

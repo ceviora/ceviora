@@ -21,7 +21,7 @@
       "text": "Stop new CI runs and installs from the affected repositories until the affected versions are gone from the lockfile and the CI cache."
     },
     {
-      "text": "Pin @ethersphere/bee-js to 13.2.0 and rebuild the lockfile and the CI cache."
+      "text": "Pin @ethersphere/bee-js to 13.2.0, or take 14.0.0 or later, and rebuild the lockfile and the CI cache."
     },
     {
       "text": "Move the funds of any wallet that was on an affected machine."

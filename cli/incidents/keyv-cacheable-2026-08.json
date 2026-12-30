@@ -100,11 +100,11 @@
   ],
   "unverified": [
     "match.partial is true: the malware went on to compromise packages of many other owners. This list covers those of the maintainer of keyv only.",
-    "The maintainer says that several @keyv/* packages at 6.0.0 did not contain the hook that runs the malware, according to the published analysis; OSV lists them as malicious. They are in this list.",
+    "The maintainer confirms 11 packages. The 19 @keyv/* packages at 6.0.0 are not among them: by the analysis the maintainer cites, they did not have the hook that runs the malware. OSV lists them as malicious, so they are in this list.",
     "period: the first versions are from about 09:30 UTC on August 4, 2026, and the maintainer confirmed at 18:10 UTC that the good versions were the latest again. The rest of the day is a margin.",
     "The analysis in the issue cacheable#1692 describes gh-token-monitor and a part that reads the memory of the runner. It was written by a researcher of a security company. The maintainer of keyv answered in the issue with a report of the clean-up, and did not speak of these two parts.",
     "variants.wiper is true as a precaution: what the command of the attacker does is not known.",
-    "gh-token-monitor stops by itself after 24 hours, so not finding it does not mean that a machine was not hit."
+    "By the same analysis, gh-token-monitor stops by itself after 24 hours, so not finding it does not mean that a machine was not hit."
   ],
   "advisories": ["MAL-2026-11524", "MAL-2026-11523", "MAL-2026-11558"]
 }
