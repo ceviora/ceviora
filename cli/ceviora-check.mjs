@@ -49,6 +49,7 @@ import {
 import { devNull, homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ignoreClosedPipe } from './lib/closed-pipe.mjs';
 import {
   CONTRACT_VERSION,
   findingsFromVerdict,
@@ -1199,6 +1200,7 @@ function startedDirectly() {
 }
 
 if (startedDirectly()) {
+  ignoreClosedPipe();
   // exitCode, not process.exit(): exiting at once drops stdout that is still being written to a pipe (CI logs)
   main().then(code => {
     process.exitCode = code;

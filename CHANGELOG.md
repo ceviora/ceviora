@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A command whose output is cut short (`ceviora-replay demo | head`) ends without a stack trace, and with the exit code of what it found.
+
 ## [0.2.1]
 
 ### Changed
