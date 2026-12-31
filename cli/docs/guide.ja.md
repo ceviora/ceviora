@@ -151,6 +151,8 @@ ceviora-credentials [--path .] [--history] [--entropy] [--format text|json|sarif
 
 既定で出力するのは件数とルール ID だけです。パスと行番号の表示には `--show-details` が必要です（`--public` とは併用できません）。SARIF 形式のレポートには常にパスと行番号が含まれます（`--out` が必須で、`--public` を付けると拒否されます）。シークレットの値・値の一部・ハッシュ・シークレットを含む行の内容は出力しません。
 
+検出できる秘密鍵は、`ssh-keygen`・`openssl`・`gpg --armor`・PuTTYgen・`age-keygen` が出力する形式、JSON Web Key、WireGuard の設定に書かれた鍵（`PrivateKey`・`PresharedKey`）です。これらの形式であれば、パスフレーズ付きの鍵や、ソースコード・JSON の文字列に埋め込まれた鍵も検出します。PEM・PuTTY・SSH.com のファイルは、Kubernetes の Secret や kubeconfig のように base64 でエンコードされていても検出します。検出できない形式もあります。たとえばバイナリファイル（`.p12`・`.jks`・`.der`）は読み取らず、スキップした件数を出力に表示します。ほかに、`wg genkey` の出力だけをそのまま保存したもの、上記以外のファイルを base64 にしたもの、圧縮・URL エンコード・16 進数表記の鍵なども検出できません。
+
 ### `ceviora-vendors`
 
 ```sh

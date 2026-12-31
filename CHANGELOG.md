@@ -16,7 +16,15 @@ All notable changes to this project are documented in this file. The format is b
   - Keys in the OpenSSH format without a passphrase, the format that `ssh-keygen` writes by default: the long run of `A` that every such key has was taken for an example value.
   - Keys inside JSON that is itself a string in JSON, such as a service account key in an environment variable.
   - Keys on one line with other text that says `PRIVATE KEY` in front of them.
-  - Some keys written without line breaks, when an example word such as `fake` stood in the text by chance.
+  - Keys in which an example word such as `fake` stood by chance, and keys with a long run of one character: Diffie-Hellman keys, and EC keys with explicit curve parameters. A key whose own lengths agree is now reported whatever it spells.
+  - PEM keys with a passphrase and OpenPGP keys inside a string of JSON or source code, and keys in JSON written by PHP or .NET, which escape `/` and `+`.
+  - Keys in base64 of a whole PEM, PuTTY or SSH.com file, as in a Kubernetes Secret or a kubeconfig.
+  - PuTTY (`.ppk`) and SSH.com keys.
+  - With `--history`, a key that took the place of an example between unchanged header lines. The scan now reads the lines around a change as well, so `ceviora-credentials-ignore-next-line` and an AWS key ID on an unchanged line count too. The rule or the fingerprint of an earlier finding can change, in the history, and in the files too for a private key that was reported as unverified: make the baseline again, and check the fingerprints in `.ceviora-credentials-ignore`.
+
+### Added
+
+- `ceviora-credentials` has three new rules: `private-jwk` (JSON Web Keys), `age-secret-key` and `wireguard-key` (also other private keys of 32 bytes that are named `privateKey`). A check that passed before can fail because of them; a finding that is no secret can be put in `.ceviora-credentials-ignore`.
 
 ## [0.2.2]
 

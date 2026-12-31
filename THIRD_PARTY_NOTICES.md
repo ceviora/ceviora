@@ -115,3 +115,6 @@ to name this project's reporting route; the changes are not endorsed by the auth
 `app/lib/vendors/builtin-catalog.ts` names third-party services only to identify whose credentials to revoke. The names are
 trademarks of their respective owners. Ceviora is not affiliated with, sponsored by or endorsed by them. The steps are
 written for this project and may be out of date; each vendor's documentation prevails.
+
+The command line tools name file formats and programs (for example WireGuard, PuTTY, OpenSSH, Kubernetes) only to say what they
+read or detect. The names are trademarks of their respective owners, and the same applies to them.

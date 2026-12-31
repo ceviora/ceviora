@@ -137,6 +137,8 @@ ceviora-credentials [--path .] [--history] [--entropy] [--format text|json|sarif
 
 The default output gives counts and rule ids only; paths and lines need `--show-details` (never together with `--public`), except in a SARIF report, which always has them (it needs `--out`, and is refused with `--public`). Secret values, parts of them, their hashes and the lines they are on are never printed.
 
+Private keys are found in the forms that `ssh-keygen`, `openssl`, `gpg --armor`, PuTTYgen and `age-keygen` write, as a JSON Web Key, and in a WireGuard configuration (`PrivateKey`, `PresharedKey`), with or without a passphrase, also inside a string of source code or JSON. A PEM, PuTTY or SSH.com file is also found as base64, as in a Kubernetes Secret or a kubeconfig. Among the forms that are not found: binary files (`.p12`, `.jks`, `.der`; the output counts them as skipped), the bare output of `wg genkey`, base64 of other files, and keys that are compressed, URL-encoded or written as hex.
+
 ### `ceviora-vendors`
 
 ```sh

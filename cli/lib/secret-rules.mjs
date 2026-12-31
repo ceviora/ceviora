@@ -15,7 +15,22 @@
 // A GitHub / npm shape whose checksum does NOT verify is not dropped: the algorithm is not confirmed against issued
 // tokens, so it is reported one severity lower and marked unverified.
 // Files are NOT excluded by name (tests/, fixtures/): a real key committed to a test file is a real leak.
+// The body of a private key has its own test: see private-key.mjs.
 // A line can still be suppressed on purpose with `ceviora-credentials-ignore` (see secret-scan.mjs).
+
+import { isExampleKey, placeholderReason } from './example-value.mjs';
+import {
+  AFTER_ESCAPE,
+  bodyInLine,
+  KEY_START,
+  KEY_WORDS,
+  keyEnd,
+  keyState,
+  oncePerLine,
+  unescape,
+} from './private-key.mjs';
+
+export { placeholderReason };
 
 const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
@@ -88,24 +103,6 @@ function validJwt(secret) {
 }
 
 const AWS_KEY_ID = /(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/g;
-const WORD =
-  /example|sample|dummy|placeholder|change-?me|redacted|fake|your[-_ ]?(?:token|key|secret|api|password)|your[-_]|replace[-_]?me|insert|todo|fixme/i;
-const TEMPLATE = /<[^>]*>|\$\{|\{\{|%[A-Za-z_]+%|x{4,}|\*{3,}|\.{3,}/i;
-const SEQUENCE = /0123456789|1234567890|abcdefghij/i;
-
-/** Why `secret` looks like an example rather than a credential, or null. `before` / `after` are the text around it. */
-export function placeholderReason(secret, before = '', after = '') {
-  if (WORD.test(secret)) return 'example word';
-  if (TEMPLATE.test(secret)) return 'template or filler';
-  if (before.endsWith('<') && after.startsWith('>')) return 'angle brackets';
-  if (before.endsWith('${') || before.endsWith('{{')) return 'template';
-  if (/(.)\1{7,}/.test(secret)) return 'repeated character';
-  if (SEQUENCE.test(secret)) return 'sequence';
-  if (secret.length >= 16 && new Set(secret.toLowerCase()).size < 6)
-    return 'low variety';
-  return null;
-}
-
 export function shannonEntropy(text) {
   const counts = new Map();
   for (const ch of text) counts.set(ch, (counts.get(ch) ?? 0) + 1);
@@ -152,64 +149,75 @@ function validAwsSecret(secret, ctx) {
   return nearby(ctx, AWS_KEY_ID, 3);
 }
 
-// `\\n` and deeper: a key in JSON that is itself a string in JSON
-const PEM_LEAD = /^(?:\\+[nrt]|[\s"'`+,;()[\]])*/;
-const PEM_BODY = /^(?:\\+[nrt]|[\s"'`+,;()[\]])*([A-Za-z0-9+/=]{32,})/;
-const PEM_LINE = 70; // the longest line of a key that ssh-keygen (70) and OpenSSL (64) write
+// a quote, also as strings inside strings write it: \\", \\u0022, \\x22
+const QUOTE = `(?:\\\\*["']|\\\\{1,8}(?:u00|x)2[27])`;
+const JWK_TYPE = new RegExp(
+  `(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})kty${QUOTE}?\\s*:\\s*${QUOTE}?(?:RSA|EC|OKP)\\b`,
+  'g'
+);
+const NEAR = 8_000; // characters: the numbers of an RSA key of 4096 bits have 5,000
+/** Where the types of JSON Web Keys stand in a line. */
+const jwkTypes = oncePerLine(line =>
+  Array.from(line.matchAll(JWK_TYPE), m => m.index)
+);
 
-// How every OpenSSH key without a passphrase begins ("openssh-key-v1", cipher "none", kdf "none", one key). It holds a
-// long run of "A" and nothing of the key.
-const OPENSSH_START = 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAAB';
-const OPENSSH_MAGIC = 24; // the first characters of it, which the keys with a passphrase share
-
-/**
- * Is the body of a key an example? `behind` is the text that follows it, on its line or on the next one. Only the first
- * line of the body is judged: in a longer random text "fake" or "xxxx" can stand by chance.
- */
-function isExampleBody(body, behind) {
-  const first = body.slice(0, PEM_LINE);
-  let same = 0;
-  while (same < OPENSSH_START.length && first[same] === OPENSSH_START[same])
-    same++;
-  if (same < OPENSSH_MAGIC) return placeholderReason(first) !== null;
-  // the first line, then dots: documentation (that line names the type of the key and holds nothing of it)
-  if (body.length <= PEM_LINE && /^(?:\.{3}|\u2026)/.test(behind)) return true;
-  return placeholderReason(first.slice(same)) !== null;
-}
-
-/** From a match of the header to the end of the block on this line (-----END ... -----) or to the end of the line. */
-function extendPem(line, end) {
-  const close = /-----END [A-Z ]*-----/g;
-  close.lastIndex = end;
-  const m = close.exec(line);
-  return m ? m.index + m[0].length : line.length;
-}
-
-/**
- * What follows a private key header that ends at `end` in its line:
- *   'body'  a base64 body, on the same line (JSON-escaped \n), or on the next lines, also inside quotes, after `+` or `,`
- *   'bare'  nothing recognisable, but nothing that says "example" either (a header at the end of the line whose body
- *           the scan cannot see): reported, as unverified, because missing a real key is worse than one more finding
- *   'none'  documentation: `...`, a placeholder body, or the header quoted in a sentence
- */
-function pemState(ctx, end) {
-  const rest = ctx.lines[ctx.index].slice(end);
-  let at = ctx.index;
-  let m = PEM_BODY.exec(rest);
-  let bare = rest.replace(PEM_LEAD, '') === '';
-  while (!m && at < ctx.index + 4 && at + 1 < ctx.lines.length) {
-    at++;
-    const next = ctx.lines[at].trim();
-    if (next === '' || /^["'`]?[A-Za-z-]+:/.test(next)) continue; // blank, or a Proc-Type / DEK-Info header
-    m = PEM_BODY.exec(next);
-    if (!m && /\.{3}|<|x{4,}/i.test(next)) bare = false; // `...`, <key>, xxxx: documentation
-    break;
+/** `"d"` of a JSON Web Key: its type stands next to it, in the same object (RFC 7518, RFC 8037). */
+function validJwk(secret, ctx, _match, end) {
+  if (isExampleKey(secret)) return false;
+  const own = jwkTypes(ctx.lines, ctx.index);
+  let low = 0; // the first type that is not too far in front of the key
+  let high = own.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (own[middle] < end - NEAR) low = middle + 1;
+    else high = middle;
   }
-  if (!m) return bare ? 'bare' : 'none';
-  const behind =
-    m.input.slice(m[0].length).replace(PEM_LEAD, '') ||
-    (ctx.lines[at + 1] ?? '').replace(PEM_LEAD, '');
-  return isExampleBody(m[1], behind) ? 'none' : 'body';
+  if (own[low] <= end + NEAR) return true;
+  const from = Math.max(0, ctx.index - 40);
+  const to = Math.min(ctx.lines.length - 1, ctx.index + 40);
+  for (let i = from; i <= to; i++)
+    if (ctx.lines[i].length < NEAR && jwkTypes(ctx.lines, i).length > 0)
+      return true;
+  return false;
+}
+
+const BECH32 = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+
+/** The checksum of Bech32 (BIP 173), which an age identity ends with. */
+function validBech32(text) {
+  const lower = text.toLowerCase();
+  const one = lower.lastIndexOf('1');
+  const prefix = [...lower.slice(0, one)].map(c => c.charCodeAt(0));
+  const values = [
+    ...prefix.map(c => c >> 5),
+    0,
+    ...prefix.map(c => c & 31),
+    ...[...lower.slice(one + 1)].map(c => BECH32.indexOf(c)),
+  ];
+  let sum = 1;
+  for (const value of values) {
+    const top = sum >>> 25;
+    sum = ((sum & 0x1ffffff) << 5) ^ value;
+    for (const [i, part] of [
+      0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3,
+    ].entries())
+      if ((top >> i) & 1) sum ^= part;
+  }
+  return sum === 1;
+}
+
+const WIREGUARD_KEY = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/; // 32 bytes
+
+function validWireguard(secret) {
+  const key = unescape(secret);
+  return WIREGUARD_KEY.test(key) && !isExampleKey(key);
+}
+
+/** `wg genkey` clears and sets fixed bits (Curve25519). A preshared key is random and has none. */
+function verifyWireguard(secret, _ctx, _end, match) {
+  if (/^pre/i.test(match[1])) return true;
+  const b = Buffer.from(unescape(secret), 'base64');
+  return (b[0] & 7) === 0 && (b[31] & 0xc0) === 0x40;
 }
 
 function validGcp(_secret, ctx) {
@@ -351,17 +359,79 @@ export const RULES = [
     title: 'Private key block',
     severity: 'critical',
     priority: 10,
-    keywords: ['private key'],
-    regex: /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----/dg,
+    keywords: KEY_WORDS,
+    regex: KEY_START,
     group: 0,
     // the span runs from the header to the matching -----END ... ----- or the end of the line: a one-line key has its
     // body in the line, and nothing of it may reach a fingerprint
-    extend: extendPem,
-    validate: (_secret, ctx, _match, end) => pemState(ctx, end) !== 'none',
-    verify: (_secret, ctx, end) => pemState(ctx, end) === 'body',
+    extend: keyEnd,
+    inLine: bodyInLine,
+    validate: (secret, ctx, _match, end) =>
+      keyState(secret, ctx, end) !== 'none',
+    verify: (secret, ctx, end) => keyState(secret, ctx, end) === 'body',
     revoke: [
       'Treat the key pair as compromised: generate a new pair and replace the public half everywhere it is trusted (authorized_keys, deploy keys, TLS certificate, signing key).',
       'For a TLS key, revoke the certificate at the CA. For an SSH or signing key, check the logs of the systems it could access.',
+    ],
+  },
+  {
+    id: 'private-jwk',
+    title: 'Private key as a JSON Web Key (JWK)',
+    severity: 'critical',
+    priority: 10,
+    keywords: ['d"', "d'", 'd:', 'd :', 'd\\'],
+    regex: new RegExp(
+      `(?:(?<![A-Za-z0-9_$.-])|${AFTER_ESCAPE})d${QUOTE}?\\s*:\\s*${QUOTE}?([A-Za-z0-9_-]{43,1400})(?![A-Za-z0-9_-])`,
+      'dg'
+    ),
+    group: 1,
+    validate: validJwk,
+    verify: () => true, // judged in validate()
+    revoke: [
+      'Take the key out of the key set of the issuer, generate a new one, and end the sessions and tokens that were signed with it.',
+      'Check the logs of the services that accept the key for tokens you did not issue.',
+    ],
+  },
+  {
+    id: 'age-secret-key',
+    title: 'age secret key',
+    severity: 'critical',
+    priority: 10,
+    keywords: ['age-secret-key-'],
+    regex: new RegExp(
+      `(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})(AGE-SECRET-KEY-(?:PQ-)?1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58})(?![A-Za-z0-9])`,
+      'dg'
+    ),
+    group: 1,
+    verify: validBech32,
+    revoke: [
+      'Generate a new key (age-keygen), encrypt the files again for it, and stop using the old recipient.',
+      'Everything that was encrypted for the old key can be read by whoever has it: rotate the secrets in those files too.',
+    ],
+  },
+  {
+    id: 'wireguard-key',
+    title: 'WireGuard key (or another private key of 32 bytes in base64)',
+    severity: 'critical',
+    priority: 10,
+    keywords: [
+      'privatekey',
+      'private_key',
+      'presharedkey',
+      'preshared_key',
+      'pre_shared_key',
+    ],
+    regex: new RegExp(
+      `(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})(Private_?Key|Pre_?shared_?Key)${QUOTE}?\\s*(?:[=:]|\\\\{1,8}u003d)\\s*${QUOTE}?((?:[A-Za-z0-9+/]|\\\\{1,8}(?:/|u002[bf])){43}(?:=|\\\\{1,8}u003d))(?![A-Za-z0-9+/=])`,
+      'dgi'
+    ),
+    group: 2,
+    validate: validWireguard,
+    verify: verifyWireguard,
+    revoke: [
+      'Generate a new key (wg genkey, wg genpsk), and replace the public key or the preshared key at every peer.',
+      'Until the peers have dropped the old key, whoever has it can connect as this machine.',
+      'If it is a key of something else, replace it in the system that uses it.',
     ],
   },
   {

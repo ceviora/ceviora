@@ -24,6 +24,7 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { KEY_START, lastKeyLine } from './private-key.mjs';
 import {
   existsSync,
   lstatSync,
@@ -61,6 +62,8 @@ const MAX_GLOBS = 1_000;
 const MAX_GLOB_CHARS = 256;
 const MANY_SUPPRESSED = 50;
 const MAX_HUNK_LINES = 2_000;
+// lines around a change that the history scan reads as well: a key whose header did not change is found by its new body
+const CONTEXT_LINES = 40;
 const MAX_LOCATIONS = 20;
 export const IGNORE_FILE = '.ceviora-credentials-ignore';
 const SKIP_DIRS = new Set([
@@ -99,7 +102,7 @@ function collectSpans(text, ctx, entropy, offset, spans) {
       if (rule.validate && !rule.validate(secret, ctx, match, lineEnd))
         continue;
       const verified = rule.verify
-        ? rule.verify(secret, ctx, lineEnd)
+        ? rule.verify(secret, ctx, lineEnd, match)
         : Boolean(rule.checksummed);
       // a verified token is a real token whatever words it contains; a private key's body was judged in validate()
       if (
@@ -113,11 +116,15 @@ function collectSpans(text, ctx, entropy, offset, spans) {
       )
         continue;
       // a checksum that does not verify is reported, one severity lower: the algorithm may be wrong, not the token
-      const end = rule.extend ? rule.extend(text, matchEnd) : matchEnd;
+      const end = rule.extend ? rule.extend(text, matchEnd, secret) : matchEnd;
       spans.push({
         rule,
         start: start + offset,
         end: end + offset,
+        header: lineEnd,
+        loose:
+          rule.inLine !== undefined &&
+          (!verified || !rule.inLine(ctx.lines[ctx.index], lineEnd, secret)),
         unverified: rule.verify ? !verified : false,
       });
     }
@@ -145,12 +152,25 @@ function findSpans(line, ctx, entropy) {
     (a, b) =>
       b.rule.priority - a.rule.priority || a.start - b.start || a.end - b.end
   );
-  const kept = [];
-  for (const span of spans) {
-    if (!kept.some(k => span.start < k.end && k.start < span.end))
-      kept.push(span);
-  }
-  return kept.sort((a, b) => a.start - b.start);
+  const kept = []; // in the order of the line, none overlaps another
+  const place = span => {
+    let low = 0;
+    let high = kept.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (kept[middle].end <= span.start) low = middle + 1;
+      else high = middle;
+    }
+    const free = low === kept.length || span.end <= kept[low].start;
+    if (free) kept.splice(low, 0, span);
+    return free;
+  };
+  // A header whose body is not in its line, or not in sight, says nothing about the rest of the line. It comes last, and
+  // with another secret behind it, it is the header alone.
+  for (const span of spans) if (!span.loose) place(span);
+  for (const span of spans)
+    if (span.loose && !place(span)) place({ ...span, end: span.header });
+  return kept;
 }
 
 /** `line` with the spans replaced by `replace(span)`; also where each replacement ends in the result. */
@@ -173,11 +193,24 @@ function normalizeLine(line, spans) {
     .trim();
 }
 
+/** Does a key start in the context line `index` and have a new line below it? */
+function startsNewKey(lines, index, isNew) {
+  if (lines[index].search(KEY_START) === -1) return false;
+  const last = lastKeyLine(lines, index);
+  for (let i = index + 1; i <= last; i++) if (isNew(i)) return true;
+  return false;
+}
+
 /**
  * Findings in `lines` (the lines of one file, or of one hunk of added lines). `firstLine` is the number of lines[0].
  * Findings are {ruleId, severity, unverified, path, line, fingerprint}; nothing of the secret or of the line is kept.
+ * `isNew(i)` says whether lines[i] was added by the commit; the other lines are context. A finding on a context line
+ * counts only for a private key that has a new line further down.
  */
-export function scanLines(lines, { path, firstLine = 1, entropy = false }) {
+export function scanLines(
+  lines,
+  { path, firstLine = 1, entropy = false, isNew = () => true }
+) {
   const findings = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -187,9 +220,26 @@ export function scanLines(lines, { path, firstLine = 1, entropy = false }) {
       (i > 0 && NEXT_LINE_IGNORE.test(lines[i - 1]))
     )
       continue;
-    const spans = findSpans(line, { lines, index: i, path }, entropy);
+    if (!isNew(i) && !startsNewKey(lines, i, isNew)) continue;
+    const spans = findSpans(line, { lines, index: i, path }, entropy).filter(
+      span => isNew(i) || span.rule.id === 'private-key'
+    );
     if (spans.length === 0) continue;
     const masked = normalizeLine(line, spans);
+    // `unverified` is part of it: a fixture line suppressed by its fingerprint is found again when a real token
+    // (whose checksum verifies) is pasted over the fake one
+    const known = new Map(); // a line can hold thousands of findings of one rule
+    const fingerprint = (rule, unverified) => {
+      const key = `${rule} ${unverified}`;
+      if (!known.has(key))
+        known.set(
+          key,
+          createHash('sha256')
+            .update(JSON.stringify([rule, path, masked, unverified]))
+            .digest('hex')
+        );
+      return known.get(key);
+    };
     for (const span of spans) {
       findings.push({
         ruleId: span.rule.id,
@@ -199,11 +249,7 @@ export function scanLines(lines, { path, firstLine = 1, entropy = false }) {
         unverified: span.unverified,
         path,
         line: firstLine + i,
-        // `unverified` is part of it: a fixture line suppressed by its fingerprint is found again when a real token
-        // (whose checksum verifies) is pasted over the fake one
-        fingerprint: createHash('sha256')
-          .update(JSON.stringify([span.rule.id, path, masked, span.unverified]))
-          .digest('hex'),
+        fingerprint: fingerprint(span.rule.id, span.unverified),
       });
     }
   }
@@ -346,6 +392,8 @@ const GIT_FIXED = [
   'core.quotepath=off',
   '-c',
   'log.showSignature=false',
+  '-c',
+  'diff.suppressBlankEmpty=false', // the lines of the history are counted
 ];
 
 function git(root, args) {
@@ -574,7 +622,8 @@ async function assertCompleteHistory(root) {
 }
 
 /**
- * Streams `git log -p --all` and scans the added lines hunk by hunk: the output is never held as a whole.
+ * Streams `git log -p --all` and scans the added lines hunk by hunk, with the lines around them as context: the output
+ * is never held as a whole.
  * `onFindings(findings, commit)` is called for each hunk that has findings. `assertCompleteHistory` refuses a shallow or
  * partial clone.
  */
@@ -594,7 +643,7 @@ export async function scanHistory(
       'log',
       '-p',
       '--all',
-      '-U0',
+      `-U${CONTEXT_LINES}`,
       '--no-ext-diff',
       '--no-textconv',
       '--no-color',
@@ -623,15 +672,29 @@ export async function scanHistory(
   let path = null;
   let inHeader = false;
   let hunk = [];
+  let fresh = []; // for each line of the hunk: was it added?
   let hunkStart = 1;
+  let reported = new Set(); // the lines of this hunk that a finding was made for before the cut
   let offset = 0;
-  const flush = () => {
-    if (path !== null && hunk.length > 0) {
-      const found = scanLines(hunk, { path, firstLine: hunkStart, entropy });
+  // `keep`: the hunk goes on. Its last lines stay, so that a key across the cut is seen whole: those before the cut
+  // are context from now on, those behind it are still to be reported.
+  const flush = (keep = 0) => {
+    const cut = hunk.length - keep;
+    let found = [];
+    if (path !== null && fresh.includes(true)) {
+      found = scanLines(hunk, {
+        path,
+        firstLine: hunkStart,
+        entropy,
+        isNew: i => fresh[i],
+      }).filter(f => f.line < hunkStart + cut && !reported.has(f.line));
       if (found.length > 0) onFindings(found, commit);
     }
-    hunkStart += hunk.length;
-    hunk = [];
+    reported = new Set(keep === 0 ? [] : found.map(f => f.line));
+    const from = keep === 0 ? hunk.length : cut - CONTEXT_LINES;
+    hunkStart += from;
+    fresh = fresh.slice(from).map((added, i) => added && i >= CONTEXT_LINES);
+    hunk = hunk.slice(from);
   };
 
   for await (const line of lineStream(child.stdout)) {
@@ -654,23 +717,27 @@ export async function scanHistory(
       flush();
       inHeader = false;
       hunkStart = Number(/\+(\d+)/.exec(line)?.[1] ?? 1);
-    } else if (!inHeader && line.startsWith('+')) {
+    } else if (!inHeader && (line[0] === '+' || line[0] === ' ')) {
       // --text shows every file, so a binary shows up as lines. As for a file in the working tree, it is binary when
       // a NUL is within its first 8,000 bytes: the rest of the file is skipped and the file is counted (not an
       // incomplete scan: binaries are out of scope). A NUL further in, or in a text file hidden by `-diff`, changes
       // nothing: the lines before it are kept and scanned.
-      const nul = line.indexOf('\0');
+      // Only the added lines count: a context line can stand far from the start of the file.
+      const added = line[0] === '+';
+      const nul = added ? line.indexOf('\0') : -1;
       if (nul !== -1 && offset + nul < BINARY_PROBE_BYTES) {
         if (path !== null) {
           stats.skippedBinaryHistory++;
           path = null;
         }
         hunk = [];
+        fresh = [];
         continue;
       }
-      offset += line.length; // the added lines of this file so far, about its byte offset
+      if (added) offset += line.length; // the added lines of this file so far, about its byte offset
       hunk.push(line.slice(1));
-      if (hunk.length >= MAX_HUNK_LINES) flush();
+      fresh.push(added);
+      if (hunk.length >= MAX_HUNK_LINES) flush(CONTEXT_LINES);
     }
   }
   flush();
