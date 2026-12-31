@@ -8,6 +8,16 @@ All notable changes to this project are documented in this file. The format is b
 
 - The server uses `ws` 8.23.4, which fixes four denial-of-service advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). If you run a server, update it. The CLI does not use `ws`.
 
+## [0.2.3]
+
+### Fixed
+
+- `ceviora-credentials` missed these private keys. 0.2.2 and earlier are affected. If you relied on this check, run it again with 0.2.3, with `--history` as well.
+  - Keys in the OpenSSH format without a passphrase, the format that `ssh-keygen` writes by default: the long run of `A` that every such key has was taken for an example value.
+  - Keys inside JSON that is itself a string in JSON, such as a service account key in an environment variable.
+  - Keys on one line with other text that says `PRIVATE KEY` in front of them.
+  - Some keys written without line breaks, when an example word such as `fake` stood in the text by chance.
+
 ## [0.2.2]
 
 ### Changed

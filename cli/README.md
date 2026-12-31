@@ -23,6 +23,8 @@ One command, in a directory outside your repositories. No server, no account and
 npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.2 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
+**The commands on this page install 0.2.2, the version before 0.2.3**, because the integrity of a version is known only once it is published. In 0.2.2 and earlier, `ceviora-credentials` misses some private keys, among them the OpenSSH ones without a passphrase. To look for secrets, install 0.2.3 instead: follow the steps under [Install](#install) with the integrity from its [release notes](https://github.com/ceviora/ceviora/releases). If you looked for secrets with an earlier version, run the check again, with `--history` as well.
+
 The demo runs on made-up data and makes no network call. Then check a repository of yours; neither command sends anything:
 
 ```sh
@@ -129,7 +131,7 @@ ceviora-credentials [--path .] [--history] [--entropy] [--format text|json|sarif
 
 | Code | Meaning                                                                                                                                                  |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | No secrets                                                                                                                                               |
+| 0    | No secrets found. The rules know certain forms only: this is no proof that there are none                                                                |
 | 1    | Secrets found                                                                                                                                            |
 | 2    | The scan could not be made or is incomplete (unreadable file, file over 1 MiB, shallow or partial clone with `--history`, git failing), or a usage error |
 
@@ -211,6 +213,8 @@ Which npm packages count as private:
 `--registry-mirror <url>` declares a mirror of public npm.
 
 ## GitHub Actions example
+
+The examples pin 0.2.2, which misses some private keys: see the note under [Try it](#try-it), and pin 0.2.3 with its integrity.
 
 ### Without a server
 

@@ -36,27 +36,22 @@
     {
       "name": "glob",
       "license": "BlueOak-1.0.0",
-      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。exceljs → archiver → archiver-utils 経由。GHSA-c6wh-w8c3-cv3g の修正のため pnpm.overrides で 7 から 14 に上げた（2026-12-20）。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。exceljs → archiver → archiver-utils 経由。GHSA-c6wh-w8c3-cv3g の修正のため pnpm.overrides で 7 から 14 に上げ（2026-12-20）、GHSA-ph72-6qx5-m2gq・GHSA-w4g8-mp59-hhc3 の修正のため 15.0.14 に上げた（2026-12-31。ライセンスは同じ）。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
     },
     {
       "name": "minimatch",
       "license": "BlueOak-1.0.0",
-      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 の依存（GHSA-g3hv-75wg-m249・GHSA-c859-jr93-m5j4 の修正版 11）。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
-    },
-    {
-      "name": "minipass",
-      "license": "BlueOak-1.0.0",
-      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 → path-scurry の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 15 の依存（GHSA-g3hv-75wg-m249・GHSA-c859-jr93-m5j4 の修正版 11）。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
     },
     {
       "name": "path-scurry",
       "license": "BlueOak-1.0.0",
-      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 15 の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
     },
     {
       "name": "@isaacs/nonrecursive-glob-match",
       "license": "BlueOak-1.0.0",
-      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 14 の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
+      "reason": "permissive（BlueOak-1.0.0。扱いは lru-cache（2026-11-12）と同じ。本件の確認は 2026-12-20）。glob 15 の依存。LICENSE（全文）を残せば義務を満たす。パッケージの LICENSE を消さない。利用者の環境での義務は各自で確かめること"
     },
     {
       "name": "nodemailer",

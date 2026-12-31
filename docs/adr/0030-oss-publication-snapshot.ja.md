@@ -16,6 +16,8 @@
 - 開発・レビュー・merge は private の repo で行う。公開 repo は private の `main` のある commit の **snapshot**（履歴を持たない木）で、公開 repo の側で開発しない。
 - 最初の公開は、書き出した木を `git init` した新しい repo の最初の commit にする。2 回目以降は公開 repo の clone に対して `scripts/oss-export.sh --into <clone>` を流し（`.git` 以外を置き換える）、差分を 1 commit にする。commit message には、元の commit と木の digest（書き出しの要約が出す）を書く。
 - **commit の後に確かめる**: `git ls-files | wc -l` が書き出しの要約のファイル数と一致し、木の digest（`git ls-files -z | sed -z 's|^|./|' | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`。要約と同じ求め方）が要約の digest と一致すること。**3 つの digest（書き出しの要約、`oss-verify.sh` の表の末尾、commit の後の `git ls-files` からの値）が一致する**ことを、push の前に確かめる（`scripts/lib/oss-tree-digest.sh` が要約と verify の求め方を 1 つにしている）。木自身の `.gitignore` が無視するファイルは `git add -A` で黙って commit から落ちるので、書き出し（`oss-export.sh`）と検証（`oss-verify.sh`）は、無視されるファイルが 1 つでもあれば失敗する。
+- **push の前に、公開の履歴も検査する**: clone の中で `node cli/bin/ceviora-credentials.mjs --public --history` を実行し、終了コードが 0 になることを確かめる。書き出しと `oss-verify.sh` はファイルしか見ない。fingerprint を消した場合や新しい規則が公開済みの古い commit に当たる場合は、ここで検査しないと push の後の失敗で初めて気づくことになる。
+- **push の後に、push した commit で、定期実行のある 2 つの workflow（Security と CodeQL）が動いたことを確かめる。** 実行が無ければ `gh workflow list --all` で状態を見る。GitHub が無効にしていたら（§7）、`gh workflow enable <ファイル名>` で有効に戻す。`security.yml` は続けて手動で 1 回動かす。`codeql.yml` は手動では動かせず、次の push か定期実行で動く。
 - 公開 repo の `main` への直接の push は、snapshot の commit だけにする（branch 保護で、管理者以外の push を禁止する）。
 
 ### 2. 外部からの PR の取り込み
@@ -26,7 +28,7 @@
 ### 3. 書き出しの規則
 
 - **除外は allowlist 方式。** `docs/` は丸ごと除外し、現行の文書だけを `scripts/oss-export-exclude.txt` の `!` で exact path に列挙する（この ADR も入れる）。直下の entry は `oss/allowlist-root.txt` に無いものがあれば書き出しが失敗する。新しい文書・entry は、確認してから足すまで公開されない。
-- **公開する workflow は overlay だけ。** `.github/workflows/` は丸ごと除外し、公開する `ci.yml`・`codeql.yml`・`publish.yml`・`scorecard.yml` は `oss/overlay/.github/workflows/` から入れる。action は commit SHA で固定し、`permissions` は job ごとの最小にする（§7）。
+- **公開する workflow は overlay だけ。** `.github/workflows/` は丸ごと除外し、公開する `ci.yml`・`codeql.yml`・`publish.yml`・`scorecard.yml`・`security.yml` は `oss/overlay/.github/workflows/` から入れる。action は commit SHA で固定し、`permissions` は job ごとの最小にする（§7）。
 - **overlay**（`oss/overlay/`）は、書き出した木に被せる公開用の版（README・`README.ja.md`・SECURITY・CONTRIBUTING・`ci.yml`・`cli/package.json` の `repository`・`cli/README.md`・`e2e/global-setup.ts`）と、公開 repo にだけある文書と設定（§7 の一覧）。置き換える元のファイルの sha256 を `oss/overlay-sources.txt` に記録し、元が変わったら書き出しが失敗する（overlay の追随を確かめ、記録を更新する）。private の repo の運用は変えず、公開用の差分は書き出しの側で足す。
 - **検査**（失敗するとパスだけを表示し、出力先に何も書かない）:
   - 構造: `oss/allowlist-root.txt` が無いこと、直下の entry が一覧に無いこと、除外したパスの残り、必須のファイル（一覧は `oss/required-files.txt`）の欠け、symlink（1 件でもあれば失敗）、制御文字を含むパス（名前は表示せず件数だけ。改行がパスの一覧を壊すため）。
@@ -41,7 +43,7 @@
 
 ### 4. 検証
 
-`scripts/oss-verify.sh` が、書き出した木を別の場所に複製し、offline の install・typecheck・lint・test（baseline を認めない）・DB / Redis のテスト（使い捨てコンテナ）・build・起動確認・相対リンク・公開する workflow の監査（`ceviora-workflows --public --fail-on low`）を流す。
+`scripts/oss-verify.sh` が、書き出した木を別の場所に複製し、offline の install・typecheck・lint・test（baseline を認めない）・DB / Redis のテスト（使い捨てコンテナ）・build・起動確認・相対リンク・公開する workflow の監査（`ceviora-workflows --public --fail-on low`）・ファイルの中の秘密の検査（`ceviora-credentials --public`）を流す。
 
 ### 5. 公開前の確認
 
@@ -79,6 +81,11 @@ repo は **public で、空で**作る（README やライセンスを自動で�
   2. test: 同じ bytes の sha512 を確かめ、`pnpm install` の後で同じ check を流し（fetch の数えを含む。`dist/*.mjs` を TypeScript の parser で読み、名前 `fetch` を数える。持てるのは `ceviora-replay.mjs` だけ）、CLI の test を流す。
   3. publish: sha512 を確かめ、tarball を一時ディレクトリへ複製して再度 sha512 を確かめ、`--provenance --access public --ignore-scripts` を付けて公開する（正典は workflow）。
      publish の前に落ちた release は、tag を動かさず、版を上げて出し直す。`cli/incidents/` の部分的な定義が残るあいだは build が失敗する（publish の条件。`incidents` を `files` から外すか、一覧を完全にする）。公開する workflow は `ceviora-workflows --public --fail-on low` を通す（verify の workflows の step）。
+- **`security.yml`**（2026-12-31 に `ci.yml` とは別に追加）には job が 2 つある。どちらも権限は `contents: read` だけ、`cache-mode: none` で、必須の check にはしない。手動で実行すると両方が動く。
+  - `audit` は `pnpm audit --audit-level=high` を毎日 1 回と `main` への push のたびに実行する。新しい advisory は PR の変更と関係がないので、PR では実行しない。失敗したら private の repo で依存を更新し、snapshot を公開する。定期実行が失敗したときの通知は、その設定を最後に変えたアカウントに GitHub から届く（無効になった workflow を有効に戻した後は、戻したアカウントに届く）。
+  - `self-scan` は、この製品の `ceviora-credentials --public --history` と `ceviora-workflows --public --fail-on low` を、`main` への push と PR のたびにソースから実行する。公開のログには見つかった場所が出ないので、信頼できるマシンにある公開 repo の clone の中で `node cli/bin/ceviora-credentials.mjs --history --show-details` を実行して調べる（private の repo は履歴が違い、overlay のファイルはパスも違う）。PR を調べるときは PR 側のコードを実行しない。`main` を checkout した場所から、`--path <PR を取り込んだ clone>` を付けて実行する。本物の秘密なら §6 に従う。まだ公開していない偽の値なら、その行のコメントに `ceviora-credentials-ignore` と書く。公開の履歴に残っている行や変えられない行なら、private の repo の `.ceviora-credentials-ignore` に fingerprint を足し（glob は使わない）、次の snapshot で反映する。
+  - PR では検査のコードも除外の一覧も PR 側のものが使われるので、合格しても問題が無いことの証明にはならない。`cli/`・`.ceviora-credentials-ignore`・この workflow への変更は、中身を読んで確かめる。`ceviora-credentials-ignore` のコメントがあれば、前後の行も読む。このコメントはその行にある値をすべて隠し、`ceviora-credentials-ignore-next-line` と書くと次の行を隠す。秘密鍵のヘッダー行に効くと、鍵の全体が隠れる。
+  - repo に 60 日動きが無いと、GitHub は定期実行のある workflow を無効にする。GitHub の文書を読むかぎり、無効になるのは workflow 全体なので、push と PR での検査も止まると考えられる（試してはいない）。push の後に確かめる手順は §1 にある。
 - **Dependabot の PR は公開 repo では merge しない。** private で直し、次の snapshot で反映する（CONTRIBUTING に書く）。
 - **貢献の条件は inbound = outbound にする（CLA も DCO も求めない）。** 複数の有名な MIT ライセンスの OSS の貢献の規則を、2026-11-22 に調べた（下の表）。判定できた 11 件のうち 7 件は CLA も DCO も使っていない（明記して「同じライセンスで提供される」とするもの 2 件と、黙示のもの 5 件）。CLA は 3 件（Angular・jQuery・.NET）、DCO は 1 件（Node.js）。小さなチームに近い Vue・Bootstrap・Svelte・Rails は、一文か無記載のどちらかだった。そこで CONTRIBUTING の License の節に、貢献は MIT ライセンスで提供することに同意したものとする、という一文を置き、PR template には CLA のチェックを置かない。
 
@@ -97,7 +104,7 @@ repo は **public で、空で**作る（README やライセンスを自動で�
   | Deno                    | 無し（黙示）                 | denoland/deno の .github/CONTRIBUTING.md   |
   | React・Express・VS Code | 判定できず（件数に入れない） | 未確認                                     |
 
-- **参考にした repo にそろえなかったもの**: (1) その repo が公開している開発の運用の規則（エージェント用の設定にあたるもの）は出さない。この repo では運用の仕組みを丸ごと除外する（§3）。(2) `ci.yml` に security の job（audit・license・SBOM）は足していない。ローカルの gate が見ている。足すかは公開後に決める。(3) `SECURITY.md` はメールの窓口を持たない（§5）。(4) 公開 repo の Actions は無料なので、private の repo の「GitHub Actions に課金しない」方針には当たらない。
+- **参考にした repo にそろえなかったもの**: (1) その repo が公開している開発の運用の規則（エージェント用の設定にあたるもの）は出さない。この repo では運用の仕組みを丸ごと除外する（§3）。(2) `ci.yml` に security の job は無い。依存の audit は `security.yml` にある（2026-12-31 に追加。§7）。ライセンスの検査はローカルの gate だけで、SBOM の job は無い。(3) `SECURITY.md` はメールの窓口を持たない（§5）。(4) 公開 repo の Actions は無料なので、private の repo の「GitHub Actions に課金しない」方針には当たらない。
 
 決まったこと（User、2026-12-23）: (1) owner は専用の GitHub organization `ceviora` の repo `ceviora`（CODEOWNERS の `@ceviora/maintainers` は、その team を作れば有効になる）、(2) 商標は出願せず、`TRADEMARK.md` を置き、権利者は User、(3) license は MIT のまま、(4) commit の名義は権利者の名前と GitHub の noreply、npm の organization `ceviora` は push の前に確保し、初回の版の provenance 無しを受け入れる。公開のときの設定（§5 の一覧）は公開のときに行う。残る User の判断は、公開そのものの go / no-go だけ。
 

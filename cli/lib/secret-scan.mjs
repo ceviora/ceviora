@@ -95,9 +95,11 @@ function collectSpans(text, ctx, entropy, offset, spans) {
     for (const match of text.matchAll(rule.regex)) {
       const [start, matchEnd] = match.indices[rule.group];
       const secret = text.slice(start, matchEnd);
-      if (rule.validate && !rule.validate(secret, ctx, match)) continue;
+      const lineEnd = matchEnd + offset; // `text` can be a window of the line
+      if (rule.validate && !rule.validate(secret, ctx, match, lineEnd))
+        continue;
       const verified = rule.verify
-        ? rule.verify(secret, ctx)
+        ? rule.verify(secret, ctx, lineEnd)
         : Boolean(rule.checksummed);
       // a verified token is a real token whatever words it contains; a private key's body was judged in validate()
       if (

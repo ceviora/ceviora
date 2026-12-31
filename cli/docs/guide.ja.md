@@ -25,6 +25,8 @@ Node.js は 22 系の 22.23.4 以降、24 系の 24.22.1 以降、または 26.1
 npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.2 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
+**このページのコマンドは、0.2.3 の 1 つ前の 0.2.2 をインストールします。** integrity はバージョンを公開するまで決まらず、このページに 0.2.3 の値を書けないためです。0.2.2 以前の `ceviora-credentials` は一部の秘密鍵を見逃します。パスフレーズのない OpenSSH 形式の鍵もその 1 つです。シークレットを調べる場合は代わりに 0.2.3 を使ってください。[インストール](#インストール)の手順に従い、[リリースノート](https://github.com/ceviora/ceviora/releases)にある integrity と照合します。以前のバージョンで調べたことがある場合は、`--history` も付けて調べ直してください。
+
 デモは架空のデータを使い、ネットワークには接続しません。続けて自分のリポジトリを調べられます。次の 2 つのコマンドはどちらも何も送信しません。
 
 ```sh
@@ -143,7 +145,7 @@ ceviora-credentials [--path .] [--history] [--entropy] [--format text|json|sarif
 
 | コード | 意味                                                                                                                                                          |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0      | シークレットなし                                                                                                                                              |
+| 0      | シークレットを検出しなかった（ルールが対応するのは特定の形式だけなので、シークレットがないことの証明にはならない）                                            |
 | 1      | シークレットを検出した                                                                                                                                        |
 | 2      | スキャンできなかったか不完全（読み取れないファイル、1 MiB を超えるファイル、`--history` での shallow clone や partial clone、git の失敗）、または使い方の誤り |
 
@@ -227,6 +229,8 @@ ceviora-replay card --collection collection.json --incident <id>
 公開 npm のミラーは `--registry-mirror <url>` で宣言します。
 
 ## GitHub Actions の例
+
+以下の例は 0.2.2 に固定しています。このバージョンは一部の秘密鍵を見逃すため、[試す](#試す)の注意書きを読んで 0.2.3 とその integrity に置き換えてください。
 
 ### サーバーを使わない場合
 

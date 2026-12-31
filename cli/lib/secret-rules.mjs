@@ -152,8 +152,30 @@ function validAwsSecret(secret, ctx) {
   return nearby(ctx, AWS_KEY_ID, 3);
 }
 
-const PEM_LEAD = /^(?:\\[nrt]|[\s"'`+,;()[\]])*/;
-const PEM_BODY = /^(?:\\[nrt]|[\s"'`+,;()[\]])*([A-Za-z0-9+/=]{32,})/;
+// `\\n` and deeper: a key in JSON that is itself a string in JSON
+const PEM_LEAD = /^(?:\\+[nrt]|[\s"'`+,;()[\]])*/;
+const PEM_BODY = /^(?:\\+[nrt]|[\s"'`+,;()[\]])*([A-Za-z0-9+/=]{32,})/;
+const PEM_LINE = 70; // the longest line of a key that ssh-keygen (70) and OpenSSL (64) write
+
+// How every OpenSSH key without a passphrase begins ("openssh-key-v1", cipher "none", kdf "none", one key). It holds a
+// long run of "A" and nothing of the key.
+const OPENSSH_START = 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAAB';
+const OPENSSH_MAGIC = 24; // the first characters of it, which the keys with a passphrase share
+
+/**
+ * Is the body of a key an example? `behind` is the text that follows it, on its line or on the next one. Only the first
+ * line of the body is judged: in a longer random text "fake" or "xxxx" can stand by chance.
+ */
+function isExampleBody(body, behind) {
+  const first = body.slice(0, PEM_LINE);
+  let same = 0;
+  while (same < OPENSSH_START.length && first[same] === OPENSSH_START[same])
+    same++;
+  if (same < OPENSSH_MAGIC) return placeholderReason(first) !== null;
+  // the first line, then dots: documentation (that line names the type of the key and holds nothing of it)
+  if (body.length <= PEM_LINE && /^(?:\.{3}|\u2026)/.test(behind)) return true;
+  return placeholderReason(first.slice(same)) !== null;
+}
 
 /** From a match of the header to the end of the block on this line (-----END ... -----) or to the end of the line. */
 function extendPem(line, end) {
@@ -164,33 +186,30 @@ function extendPem(line, end) {
 }
 
 /**
- * What follows a private key header:
+ * What follows a private key header that ends at `end` in its line:
  *   'body'  a base64 body, on the same line (JSON-escaped \n), or on the next lines, also inside quotes, after `+` or `,`
  *   'bare'  nothing recognisable, but nothing that says "example" either (a header at the end of the line whose body
  *           the scan cannot see): reported, as unverified, because missing a real key is worse than one more finding
  *   'none'  documentation: `...`, a placeholder body, or the header quoted in a sentence
  */
-function pemState(ctx) {
-  const line = ctx.lines[ctx.index];
-  const rest = line
-    .slice(line.indexOf('PRIVATE KEY') + 'PRIVATE KEY'.length)
-    .replace(/^(?: BLOCK)?-----/, '');
-  const found = text => PEM_BODY.exec(text)?.[1];
-  let body = found(rest);
+function pemState(ctx, end) {
+  const rest = ctx.lines[ctx.index].slice(end);
+  let at = ctx.index;
+  let m = PEM_BODY.exec(rest);
   let bare = rest.replace(PEM_LEAD, '') === '';
-  for (
-    let i = ctx.index + 1;
-    !body && i <= ctx.index + 4 && i < ctx.lines.length;
-    i++
-  ) {
-    const next = ctx.lines[i].trim();
+  while (!m && at < ctx.index + 4 && at + 1 < ctx.lines.length) {
+    at++;
+    const next = ctx.lines[at].trim();
     if (next === '' || /^["'`]?[A-Za-z-]+:/.test(next)) continue; // blank, or a Proc-Type / DEK-Info header
-    body = found(next);
-    if (!body && /\.{3}|<|x{4,}/i.test(next)) bare = false; // `...`, <key>, xxxx: documentation
+    m = PEM_BODY.exec(next);
+    if (!m && /\.{3}|<|x{4,}/i.test(next)) bare = false; // `...`, <key>, xxxx: documentation
     break;
   }
-  if (body) return placeholderReason(body) ? 'none' : 'body';
-  return bare ? 'bare' : 'none';
+  if (!m) return bare ? 'bare' : 'none';
+  const behind =
+    m.input.slice(m[0].length).replace(PEM_LEAD, '') ||
+    (ctx.lines[at + 1] ?? '').replace(PEM_LEAD, '');
+  return isExampleBody(m[1], behind) ? 'none' : 'body';
 }
 
 function validGcp(_secret, ctx) {
@@ -338,8 +357,8 @@ export const RULES = [
     // the span runs from the header to the matching -----END ... ----- or the end of the line: a one-line key has its
     // body in the line, and nothing of it may reach a fingerprint
     extend: extendPem,
-    validate: (_secret, ctx) => pemState(ctx) !== 'none',
-    verify: (_secret, ctx) => pemState(ctx) === 'body',
+    validate: (_secret, ctx, _match, end) => pemState(ctx, end) !== 'none',
+    verify: (_secret, ctx, end) => pemState(ctx, end) === 'body',
     revoke: [
       'Treat the key pair as compromised: generate a new pair and replace the public half everywhere it is trusted (authorized_keys, deploy keys, TLS certificate, signing key).',
       'For a TLS key, revoke the certificate at the CA. For an SSH or signing key, check the logs of the systems it could access.',

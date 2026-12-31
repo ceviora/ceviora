@@ -1,0 +1,89 @@
+name: Security
+
+# Two checks, apart from the tests (ci.yml), so that a red run says which kind of problem it is.
+# audit: known vulnerabilities (high or critical) in the dependencies. An advisory can appear when nothing here changed, so
+#   it runs every day as well, and it does not run on pull requests: a new advisory is not the pull request's doing.
+# self-scan: this project's own checks, run from the source: the settings of the workflows, and secrets in the files and in
+#   the git history. The values that are known to be fake are in .ceviora-credentials-ignore, one fingerprint each.
+# On a pull request the code of the checks and the ignore list are the pull request's own: a green run helps an honest author
+#   and proves nothing. Read changes to cli/, .ceviora-credentials-ignore and this file, and every
+#   ceviora-credentials-ignore comment together with the lines around it.
+# No cache is read or written.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+# The event is in the group: the daily run (no self-scan) must not cancel the self-scan of a push.
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+cache-mode: none
+
+jobs:
+  audit:
+    name: Known vulnerabilities in the dependencies
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+
+      # reads pnpm-lock.yaml: nothing is installed
+      - name: Audit
+        run: pnpm audit --audit-level=high
+
+  self-scan:
+    name: Workflows and secrets
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (with the history)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Secrets in the files and in the history
+        run: node cli/bin/ceviora-credentials.mjs --public --history
+
+      # the workflow check needs the yaml package; it runs even when the step above found something
+      - name: Install dependencies (no install scripts)
+        if: ${{ !cancelled() }}
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Settings of the workflows
+        if: ${{ !cancelled() }}
+        run: node cli/bin/ceviora-workflows.mjs --public --fail-on low

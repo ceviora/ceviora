@@ -33,6 +33,7 @@ pnpm exec vitest run <the files you changed or added>
 - When that happens, the pull request is closed with a link to the commit that took it in.
 - Prettier is the formatter; run it on the files you changed (`pnpm exec prettier --write <files>`), not on whole directories.
 - CI runs typecheck, lint, the tests (with PostgreSQL and Redis services) and the build. CodeQL also runs on the repository.
+- The Security workflow checks the settings of the workflows and looks for secrets in the files and in the git history. Its public log does not say where a secret is: `node cli/bin/ceviora-credentials.mjs --history --show-details` shows it on your machine. If the secret is real, revoke it first; removing the line is not enough. If a test needs a fake value, add `ceviora-credentials-ignore` in a comment on that line, in the same commit as the value: the check reads the history, so a comment added in a later commit does not help. If the value is committed already, rewrite that commit.
 - Dependabot opens pull requests here only to fix vulnerabilities. They are not merged in this repository either: the update is made and tested in the private repository, and the next snapshot carries it. Such a pull request is closed with a link to that commit.
 
 ## Documentation
