@@ -15,7 +15,7 @@
 [Node.js](https://nodejs.org/) 22・24・26（各系列の最新版）のいずれかを用意して空のディレクトリで実行します。
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.2 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.3 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
 架空のリポジトリを調べた結果が表示されます。デモは何も送信せず、トークンも不要です。
@@ -104,6 +104,18 @@ Check that it is done:
 | 再開                 | `docker compose -f docker-compose.yml up -d` |
 
 `./ceviora setup` を実行するのは初回だけです。`.env` を変更したときは再開のコマンドで反映します。ただしデータベースのパスワードは変更しないでください（接続できなくなります）。動かしたままコンピューターを再起動した場合は Docker が起動すると自動で再開します。
+
+### GitHub を接続してダッシュボードを使う
+
+GitHub を接続してリポジトリを選ぶと、既定のブランチへの push のたびに Ceviora が lockfile を読み取り、侵害された依存をダッシュボードに表示します。CI の変更は不要です。
+
+1. 読み取り専用の GitHub App を自分で作成します。
+2. App の鍵と設定値をサーバーに渡します。
+3. ダッシュボードの「設定」→「GitHub 連携」で「GitHub を接続」を押します。
+
+詳しい手順は [GitHub を接続する](./docs/github-app.ja.md)にあります。GitHub から届かないサーバーでの設定も説明しています。
+
+### Ceviora を開発する
 
 Ceviora 自体を開発する場合は次のコマンドから始めます。
 

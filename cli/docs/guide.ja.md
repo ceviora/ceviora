@@ -22,10 +22,10 @@ Node.js は 22 系の 22.23.4 以降、24 系の 24.22.1 以降、または 26.1
 自分のリポジトリの外にあるディレクトリで次のコマンドを実行します。サーバー・アカウント・トークンは不要です。
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.2 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.3 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
-**このページのコマンドは、0.2.3 の 1 つ前の 0.2.2 をインストールします。** integrity はバージョンを公開するまで決まらず、このページに 0.2.3 の値を書けないためです。0.2.2 以前の `ceviora-credentials` は一部の秘密鍵を見逃します。パスフレーズのない OpenSSH 形式の鍵もその 1 つです。シークレットを調べる場合は代わりに 0.2.3 を使ってください。[インストール](#インストール)の手順に従い、[リリースノート](https://github.com/ceviora/ceviora/releases)にある integrity と照合します。以前のバージョンで調べたことがある場合は、`--history` も付けて調べ直してください。
+0.2.2 以前の `ceviora-credentials` でシークレットを調べたことがある場合は、`--history` も付けて調べ直してください。これらのバージョンはパスフレーズのない OpenSSH 形式の鍵など一部の秘密鍵を見逃し、シークレットは見つからなかったと表示します。見つかった鍵はすべて交換し、ワークフローに書いたバージョンと integrity も更新してください。
 
 デモは架空のデータを使い、ネットワークには接続しません。続けて自分のリポジトリを調べられます。次の 2 つのコマンドはどちらも何も送信しません。
 
@@ -47,7 +47,7 @@ npm パッケージは `@ceviora/cli` だけです。`npx ceviora-check` のよ�
 ```sh
 (
   set -e
-  V=0.2.2
+  V=0.2.3
   EXPECTED='sha512-<the value you recorded when you reviewed this version>'
   dir="$(mktemp -d)"; cd "$dir"
   npm pack "@ceviora/cli@${V}" --json --ignore-scripts --registry=https://registry.npmjs.org/ > pack.json
@@ -232,8 +232,6 @@ ceviora-replay card --collection collection.json --incident <id>
 
 ## GitHub Actions の例
 
-以下の例は 0.2.2 に固定しています。このバージョンは一部の秘密鍵を見逃すため、[試す](#試す)の注意書きを読んで 0.2.3 とその integrity に置き換えてください。
-
 ### サーバーを使わない場合
 
 何も送信せずシークレットも必要としない 2 つの検査です。`<40-character commit SHA>` はそれぞれ自分で確認したコミットの SHA（40 桁）に置き換えてください。integrity は `CEVIORA_CLI_VERSION` のバージョンの値です。[リリースノート](https://github.com/ceviora/ceviora/releases)の値と同じことを確かめてください。
@@ -249,8 +247,8 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.2'
-  CEVIORA_CLI_INTEGRITY: 'sha512-Ve3a8NA+v4bM5WAtq4FKWo6ce8LycG2Qe8RzJRCET1ugJO4mi4lGxbvW7FeTqnVYjUmdRCV0qDwxkq+s/14e4Q=='
+  CEVIORA_CLI_VERSION: '0.2.3'
+  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
 
 jobs:
   ceviora:
@@ -310,9 +308,9 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.2'
+  CEVIORA_CLI_VERSION: '0.2.3'
   # そのバージョンを確認したときに記録した値（リリースノートの値か、中身を確認した tarball から計算した値）
-  CEVIORA_CLI_INTEGRITY: 'sha512-Ve3a8NA+v4bM5WAtq4FKWo6ce8LycG2Qe8RzJRCET1ugJO4mi4lGxbvW7FeTqnVYjUmdRCV0qDwxkq+s/14e4Q=='
+  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
 
 jobs:
   ceviora:

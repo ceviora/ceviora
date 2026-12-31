@@ -322,11 +322,20 @@ services:
         condition: service_healthy
     environment:
       <<: *runtime-env
-      # The GitHub App's private key: a path inside this container (mount the file read-only into the worker). server.ts
-      # refuses to start when the web process can see it, so it is never in runtime-env.
-      GITHUB_APP_PRIVATE_KEY_FILE: ${GITHUB_APP_PRIVATE_KEY_FILE:-}
+      # The GitHub App's private key: a path inside this container. GITHUB_APP_PRIVATE_KEY_HOST_FILE is the file on the
+      # host, mounted below; GITHUB_APP_PRIVATE_KEY_FILE is only for a mount of your own. server.ts refuses to start when
+      # the web process can see the key, so it is never in runtime-env.
+      GITHUB_APP_PRIVATE_KEY_FILE: ${GITHUB_APP_PRIVATE_KEY_FILE:-${GITHUB_APP_PRIVATE_KEY_HOST_FILE:+/run/github-app.pem}}
       # Opt-in poll for an environment no webhook reaches (ADR-0026 section 3): milliseconds, 60000 to 86400000, empty = off.
       GITHUB_APP_POLL_INTERVAL_MS: ${GITHUB_APP_POLL_INTERVAL_MS:-}
+    volumes:
+      # Without a key, an empty file. A path that does not exist stops `up` instead of becoming an empty directory.
+      - type: bind
+        source: ${GITHUB_APP_PRIVATE_KEY_HOST_FILE:-/dev/null}
+        target: /run/github-app.pem
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ['CMD', 'node', 'dist/worker-healthcheck.js']
       interval: 30s

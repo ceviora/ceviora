@@ -20,7 +20,7 @@ All notable changes to this project are documented in this file. The format is b
   - PEM keys with a passphrase and OpenPGP keys inside a string of JSON or source code, and keys in JSON written by PHP or .NET, which escape `/` and `+`.
   - Keys in base64 of a whole PEM, PuTTY or SSH.com file, as in a Kubernetes Secret or a kubeconfig.
   - PuTTY (`.ppk`) and SSH.com keys.
-  - With `--history`, a key that took the place of an example between unchanged header lines. The scan now reads the lines around a change as well, so `ceviora-credentials-ignore-next-line` and an AWS key ID on an unchanged line count too. The rule or the fingerprint of an earlier finding can change, in the history, and in the files too for a private key that was reported as unverified: make the baseline again, and check the fingerprints in `.ceviora-credentials-ignore`.
+  - With `--history`, a key that took the place of an example between unchanged header lines. The scan now reads the lines around a change as well, so `ceviora-credentials-ignore-next-line` and an AWS key ID on an unchanged line count too. The rule or the fingerprint of an earlier finding can change, in the history, and in the files too on a line where a private key is found now or was reported as unverified, or that has another secret behind the header of a key: make the baseline again, and check the fingerprints in `.ceviora-credentials-ignore`.
 
 ### Added
 

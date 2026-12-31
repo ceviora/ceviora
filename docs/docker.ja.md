@@ -340,7 +340,7 @@ docker compose -f docker-compose.yml up -d
 
     エコシステムを有効にした直後は、その最初の OSV の同期が終わるまで App の照合が検出 0 件を返すことがあります。同期後の再照合で検出が追加されます。`app` は管理画面に対象のエコシステムを一覧表示します。
 
-    **GitHub App のシークレット**: 秘密鍵は `worker` だけに渡します。`GITHUB_APP_PRIVATE_KEY_FILE` はコンテナ内のパスで、ファイルを `worker` に読み取り専用でマウントします。Web のプロセスから秘密鍵が見えると `server.ts` は起動を拒否します。Web 側のシークレット（`GITHUB_APP_CLIENT_SECRET`・`GITHUB_APP_WEBHOOK_SECRET*`）は `app` だけに渡します。
+    **GitHub App のシークレット**: 秘密鍵は `worker` だけに渡します。`.env` の `GITHUB_APP_PRIVATE_KEY_HOST_FILE` にホスト側の絶対パスを書くと、Compose がそのファイルを `worker` に読み取り専用でマウントします（手順は [GitHub を接続する](./github-app.ja.md)）。Web のプロセスから秘密鍵が見えると `server.ts` は起動を拒否します。Web 側のシークレット（`GITHUB_APP_CLIENT_SECRET`・`GITHUB_APP_WEBHOOK_SECRET*`）は `app` だけに渡します。
 
     **両方のサービスに渡す値**: 次の値は `.env` から `app` と `worker` の両方に渡します。保持期間のスイッチ（`AUDIT_LOG_RETENTION_ENABLED`・`CONTACT_DATA_RETENTION_ENABLED`・`SESSION_RETENTION_ENABLED`・`USER_NOTIFICATION_RETENTION_ENABLED`）、クローラーのメトリクスのスイッチ、データベースのタイムアウト、`GITHUB_APP_WORKFLOW_SCAN_ENABLED`、supply-chain の通知の停止スイッチ `SUPPLY_CHAIN_NOTIFY_QUEUE` です。保持期間のスイッチは `true` 以外なら `false` とみなします。監査ログの期間は空ならコードの既定値です。
 

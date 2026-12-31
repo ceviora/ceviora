@@ -20,10 +20,10 @@ Requires Node.js 22.23.4 or later in the 22 line, 24.22.1 or later in the 24 lin
 One command, in a directory outside your repositories. No server, no account and no token:
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.2 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.3 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
-**The commands on this page install 0.2.2, the version before 0.2.3**, because the integrity of a version is known only once it is published. In 0.2.2 and earlier, `ceviora-credentials` misses some private keys, among them the OpenSSH ones without a passphrase. To look for secrets, install 0.2.3 instead: follow the steps under [Install](#install) with the integrity from its [release notes](https://github.com/ceviora/ceviora/releases). If you looked for secrets with an earlier version, run the check again, with `--history` as well.
+If you looked for secrets with 0.2.2 or earlier, run `ceviora-credentials` again, with `--history` as well: those versions miss some private keys, among them the OpenSSH ones without a passphrase, and then report that no secrets were found. Replace every key it finds, and update the version and the integrity in your workflows.
 
 The demo runs on made-up data and makes no network call. Then check a repository of yours; neither command sends anything:
 
@@ -43,7 +43,7 @@ Pin the exact version and check the bytes you downloaded against a recorded inte
 ```sh
 (
   set -e
-  V=0.2.2
+  V=0.2.3
   EXPECTED='sha512-<the value you recorded when you reviewed this version>'
   dir="$(mktemp -d)"; cd "$dir"
   npm pack "@ceviora/cli@${V}" --json --ignore-scripts --registry=https://registry.npmjs.org/ > pack.json
@@ -216,8 +216,6 @@ Which npm packages count as private:
 
 ## GitHub Actions example
 
-The examples pin 0.2.2, which misses some private keys: see the note under [Try it](#try-it), and pin 0.2.3 with its integrity.
-
 ### Without a server
 
 Two checks that send nothing and need no secret. Replace each `<40-character commit SHA>` with a commit you have reviewed. The integrity is the one of the version in `CEVIORA_CLI_VERSION`: check that it is the value in the [release notes](https://github.com/ceviora/ceviora/releases):
@@ -233,8 +231,8 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.2'
-  CEVIORA_CLI_INTEGRITY: 'sha512-Ve3a8NA+v4bM5WAtq4FKWo6ce8LycG2Qe8RzJRCET1ugJO4mi4lGxbvW7FeTqnVYjUmdRCV0qDwxkq+s/14e4Q=='
+  CEVIORA_CLI_VERSION: '0.2.3'
+  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
 
 jobs:
   ceviora:
@@ -294,9 +292,9 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.2'
+  CEVIORA_CLI_VERSION: '0.2.3'
   # recorded when you reviewed that version (release notes, or computed from a tarball you inspected)
-  CEVIORA_CLI_INTEGRITY: 'sha512-Ve3a8NA+v4bM5WAtq4FKWo6ce8LycG2Qe8RzJRCET1ugJO4mi4lGxbvW7FeTqnVYjUmdRCV0qDwxkq+s/14e4Q=='
+  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
 
 jobs:
   ceviora:

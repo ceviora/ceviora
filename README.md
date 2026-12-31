@@ -15,7 +15,7 @@ Ceviora looks through your GitHub Actions history and answers that. It is open s
 In a new, empty directory, with [Node.js](https://nodejs.org/) 22, 24 or 26 (the latest release of each):
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.2 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.3 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
 You see the answer for a made-up repository. The demo sends nothing and needs no token.
@@ -102,6 +102,18 @@ Start, stop and restart the server from the same directory:
 | Start it again           | `docker compose -f docker-compose.yml up -d` |
 
 Run `./ceviora setup` only once. After you change `.env`, run the last command to apply it, but do not change the database passwords: the database keeps the first ones. After a reboot, a server that was running comes back by itself once Docker is running.
+
+### Connect GitHub to fill the dashboard
+
+Connect GitHub and pick repositories: Ceviora reads their lockfiles after each push to the default branch, and compromised dependencies appear on the dashboard. CI needs no change.
+
+1. Create a GitHub App of your own, with read-only access.
+2. Give its key and its values to the server.
+3. On the dashboard, open Settings, GitHub integration, and press "Connect GitHub".
+
+[Connect GitHub](./docs/github-app.md) has each step, also for a server that GitHub cannot reach.
+
+### Develop Ceviora
 
 To work on Ceviora itself:
 
