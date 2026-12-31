@@ -13,7 +13,7 @@
 
 ### 1. private が正で、公開は一方向の snapshot
 
-- 開発・レビュー・merge は private の repo で行う。公開 repo は private の `main` のある commit の **snapshot**（履歴を持たない木）で、公開 repo の側で開発しない。
+- 開発・レビュー・merge は private の repo で行う。公開 repo は private の `main` のある commit の **snapshot**（履歴を持たない木）で、公開 repo の側で開発しない。公開側だけで行う変更は、外部の PR の merge だけ（§2）。
 - 最初の公開は、書き出した木を `git init` した新しい repo の最初の commit にする。2 回目以降は公開 repo の clone に対して `scripts/oss-export.sh --into <clone>` を流し（`.git` 以外を置き換える）、差分を 1 commit にする。commit message には、元の commit と木の digest（書き出しの要約が出す）を書く。
 - **commit の後に確かめる**: `git ls-files | wc -l` が書き出しの要約のファイル数と一致し、木の digest（`git ls-files -z | sed -z 's|^|./|' | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`。要約と同じ求め方）が要約の digest と一致すること。**3 つの digest（書き出しの要約、`oss-verify.sh` の表の末尾、commit の後の `git ls-files` からの値）が一致する**ことを、push の前に確かめる（`scripts/lib/oss-tree-digest.sh` が要約と verify の求め方を 1 つにしている）。木自身の `.gitignore` が無視するファイルは `git add -A` で黙って commit から落ちるので、書き出し（`oss-export.sh`）と検証（`oss-verify.sh`）は、無視されるファイルが 1 つでもあれば失敗する。
 - **push の前に、公開の履歴も検査する**: clone の中で `node cli/bin/ceviora-credentials.mjs --public --history` を実行し、終了コードが 0 になることを確かめる。書き出しと `oss-verify.sh` はファイルしか見ない。fingerprint を消した場合や新しい規則が公開済みの古い commit に当たる場合は、ここで検査しないと push の後の失敗で初めて気づくことになる。
@@ -22,8 +22,14 @@
 
 ### 2. 外部からの PR の取り込み
 
-- 外部の PR は公開 repo では merge せず、patch を private の repo に取り込む（`git format-patch` した patch を private で `git am` する。author と日付を保つのは private 側だけ。公開側の snapshot の commit には、貢献者が同意した名義（GitHub の noreply を推奨）を `Co-authored-by` で書く）。private で通常の分類・監査・gate を通して merge し、次の snapshot で公開に反映する。公開 repo の PR は、取り込んだ commit を示して close する。
-- 取り込みの前に、patch が除外したパス（運用の設定のディレクトリなど）や `oss/` を触っていないことを確かめる。
+- **外部の PR は公開 repo で merge する**（User の決定 2027-01-01。それまでは close し、snapshot だけで反映していた）。貢献者には「Merged」と表示され、commit は本人のものとして残る。開発は private の repo で続ける。
+- 順序:
+  1. PR を読む。除外したパスに触れていないこと、理由の無い workflow の変更が無いこと、ほかのプロジェクトから写したコードが無いことを確かめる。overlay が置き換えるファイルに触れる PR は受けてよい（手順 4）。commit のメールアドレスが noreply でないときは、公開の履歴に残ってよいかを本人に確かめる（§5 の 9）。
+  2. 同じ変更を作者を保って private の repo の branch に当て（`git am`）、通常の分類・gate・監査を通す。
+  3. その PR について User の了承を得て、公開 repo で **Squash and merge** で merge する（1 つの commit にするため）。この commit は GitHub が作るので、作者のアドレスが PR のものと違うことがある。確定する前に、画面に出る作者のアドレスと、本文の `Co-authored-by:` の行を確かめる。noreply でも、本人が了承したアドレスでもなければ、止めて本人に確かめる。コメントにアドレスそのものは書かない。
+  4. private の branch の commit の本文に `Public-commit: <公開側の commit の id>` の行を足し（空の commit でよい）、その HEAD で gate と監査をやり直して merge する。squash の commit はこの行を本文から引き継ぐ。overlay が置き換えるファイルの変更は overlay の写しに入れ、当てはまるものは private の元のファイルにも入れる。新しい文書は `scripts/oss-export-exclude.txt` に `!` の行を足す。
+- **snapshot で merge 済みの PR を消さない。** snapshot は木の全体を置き換えるので、`oss-export.sh --into` は書き込む前に `scripts/oss-public-changes.sh` を実行する。次のときに止まる: 最後の snapshot より後の commit に対応する `Public-commit:` の行が private に無い、その commit の変更が新しい木に無い（同じ行を後で変えたファイルも含む。一覧を読んだうえで通すときは `OSS_PUBLIC_UNDO_OK=1`）、clone が浅いか origin より遅れている、判断できない。別の方法で木を写すときは、clone で `git pull --ff-only` をしてから `scripts/oss-public-changes.sh <clone> <木>` を手で実行し、0 で終わることを確かめる。
+- 脆弱性を直す PR は公開の場で扱わず、非公開の報告を案内する（`SECURITY.md`）。
 
 ### 3. 書き出しの規則
 
@@ -49,7 +55,7 @@
 
 repo は **public で、空で**作る（README やライセンスを自動で作らない。無料の organization の private の repo では、ruleset・secret scanning・private vulnerability reporting が使えない。そのときに確かめる）。作った時点で名前は公開になるので、その操作も User が確認する。続けて、**最初の push の前に**次を済ませ、team `@ceviora/maintainers` に repo の write の権限を付ける（無いと CODEOWNERS が効かない）。
 
-1. private vulnerability reporting を有効にする（`SECURITY.md` の窓口はこれだけ）。
+1. private vulnerability reporting を有効にする（`SECURITY.md` の主な窓口。2027-01-01 から、これを使えない人は ceviora@regalia-jp.io へメールで報告できる）。
 2. 既定の workflow の権限を read にする（fork からの PR の workflow に承認を求める設定も有効にする）。
 3. secret scanning と push protection を有効にする。
 4. `main` の branch 保護（force push・削除の禁止、PR 必須、status check の必須）。snapshot の直接の push と「PR 必須」を両立させるため、ruleset の bypass に管理者（または限った team）を入れる。
@@ -58,7 +64,7 @@ repo は **public で、空で**作る（README やライセンスを自動で�
 7. environment `npm-publish` を作り、必須のレビュアーを置き、deployment の対象を tag `cli-v*` だけにする。npm 側に Trusted Publisher（この repo・`publish.yml`・`npm-publish`）を登録し、tag `cli-v*` の作成を release owner に限る。まだ存在しない package に Trusted Publisher は先に登録できないので、初回の版は別の経路にする: `publish.yml` が build した tarball を手で出し（`--provenance=false`）、直後に Trusted Publisher を登録し、2 版目から OIDC で provenance 付きで出す（npm CLI 11.5.1 以上と `id-token: write` が要る）。初回の版は `dist.attestations` が空で、それが正常。2 版目を出したら deprecate し、どの案内も名指ししない（`docs/runbooks/cli-publish.ja.md`）。
 
 8. **organization**: 最初の push の前に、GitHub の organization `ceviora`（repo は `ceviora/ceviora`、team `@ceviora/maintainers` を作る）と、npm の organization `ceviora`（`@ceviora/cli` の scope）を確保する。文書がその名前を名乗った後で、第三者が同じ名前の package を出せてしまうため（User の判断、2026-12-23）。scope の無い npm の名前（`ceviora`・`ceviora-cli` と、コマンドと同じ名前）は押さえない。npm の規約は、名前を確保するためだけの package を認めず、違反した account を予告なく削除・改名できる（Open Source Terms と Dispute Policy。2026-12-23 に確認）。`@ceviora/cli` を出す account と organization を危険にさらすことになる。代わりに、(a) 正規の package は `@ceviora/cli` だけと README に書き、(b) 案内では CLI を npx で動かさない: scope の無い名前は他人のものかもしれず、scope 付きの名前でも、リポジトリの中で動かす npx は、そのリポジトリの `.npmrc` と `node_modules` に従う。案内は、版を固定してリポジトリの外に入れ、integrity を照らす形にし、(c) リリースのたびに、そうした名前の package が現れていないかを確かめる（`docs/runbooks/cli-publish.ja.md`）。現れたら中身を確かめ、害のあるコードは malware として npm に報告し、README の警告にその名前を足す。第三者がこれらの名前で package を出すことは防げない。名前が紛らわしいだけの package は残りうる（npm は、商標の申立てに登録商標を求めるため）。これが残る危険。`@ceviora/cli` を呼ぶだけの別名の package も出さない（公開の経路が増え、「scope 付きだけが正規」の規則が崩れる）。package の無い organization も名前の占有とみなされうるので、初回の版は最初の push と同じ日に出す。
-9. **commit の名義**: 公開用の clone で `user.name` / `user.email` を公開用の名義（organization の名義か GitHub の noreply）にし、push の前に `git log --format='%an <%ae> / %cn <%ce>'` で、すべての commit が公開用の名義であることを確かめる（private の作業用の名義を出さない）。名義は決まっている: 権利者の名前と GitHub の noreply（User、2026-12-23）。外部の patch を取り込んだときは、元の author は private 側だけが保つ。公開側の snapshot の commit には、貢献者が同意した名義（GitHub の noreply を推奨）を `Co-authored-by` で書く（貢献者のメールアドレスが公開 repo の commit に残ることを、取り込む前に伝える）。
+9. **commit の名義**: 公開用の clone で `user.name` / `user.email` を公開用の名義（organization の名義か GitHub の noreply）にし、push の前に `git log --format='%an <%ae> / %cn <%ce>'` で、snapshot のすべての commit が公開用の名義であることを確かめる（private の作業用の名義を出さない）。名義は決まっている: 権利者の名前と GitHub の noreply（User、2026-12-23）。merge した外部の PR は、両方の repo で作者を保つ（§2）。貢献者の commit と、GitHub が作る squash の commit のメールアドレスは公開の履歴に残るので、noreply でないときは merge の前に本人に確かめる。
 
 そのうえで、公開の直前に User が次を確認する: 公開物に organization の名前の仮置きが 0 件（`ceviora` に置き換え済み）、`pnpm oss:export` と `scripts/oss-verify.sh` が全 step 通っている、SEC・LCC の監査に H が残っていない、公開前に入れ替える資格情報（記録用 DB・dev の Redis・seed の admin）が済んでいる、別の PR で直す項目（private 側の作業の一覧）が済んでいる、organization と repo の名前・著作権者の名義・商標の一文が決まっている（決まっている。§7）。
 
@@ -75,7 +81,7 @@ repo は **public で、空で**作る（README やライセンスを自動で�
 公開済みの別の OSS の repo の構成を読んだうえで、次の形にそろえた。ライセンス（MIT）と、書き出しの方式（allowlist と overlay）は変えない。参考にした repo の名前は、公開物に出さない（書き出しが検査する。private 側の記録にある）。
 
 - **README**: 本文は英語で、日本語版は root の `README.ja.md`（`README.md` の隣）に置く（2026-11-23 の更新: `<details>` の日本語の概要と `docs/README.ja.md` をやめ、2 つの 1 行目が互いにリンクする。各英語の文書 `X.md` の隣に `X.ja.md` を置く規則（CONTRIBUTING.md）に従う）。private では root の `README.ja.md`、公開の木では `oss/overlay/README.ja.md` に置く（URL の organization は `ceviora`）。節は、要約・badge（License・CI・npm）・What it does・Why・Quickstart・Documentation の表・Known limitations・License・Contributing・Security。事実は package.json と今の README から書く。 2026-12-27 の更新: README は短く保ち（何か・試す 1 行・画面・できること・サーバー・知っておくこと・リンク）、残りは `docs/after-a-breach.md`・`docs/development.md`・`docs/limitations.md` へ移した。
-- **足した文書と設定**（すべて overlay）: `CODE_OF_CONDUCT.md`（Contributor Covenant 2.1 の英語。CC-BY-4.0 なので出典を書き、`THIRD_PARTY_NOTICES.md` にも節を足した。報告の窓口は GitHub の「Report content」から「Report to repository admins」か、maintainer への連絡で、メールの窓口は持たない（§5 の方針のまま））、`CHANGELOG.md`（Keep a Changelog。`[0.1.0]` に最初の版の機能の要約）、`.github/CODEOWNERS`（`* @ceviora/maintainers`）、`.github/ISSUE_TEMPLATE/{bug_report,feature_request,security_contact,config}.yml`（脆弱性は Security タブへ案内。`security_contact.yml` は自由記述の欄を持たず、private の経路が無いときの連絡の依頼だけ）、`.github/pull_request_template.md`（snapshot なので PR は private に取り込む、と書く）、`.github/dependabot.yml`（npm は `groups` で 1 本にまとめる。github-actions。weekly）。`NOTICE`（MIT なので不要。`THIRD_PARTY_NOTICES.md` で足りる）は作らない。`TRADEMARK.md` は置く（商標は出願しない。権利者は User）。
+- **足した文書と設定**（すべて overlay）: `CODE_OF_CONDUCT.md`（Contributor Covenant 2.1 の英語。CC-BY-4.0 なので出典を書き、`THIRD_PARTY_NOTICES.md` にも節を足した。報告の窓口は GitHub の「Report content」から「Report to repository admins」か、maintainer への連絡で、2027-01-01 からは ceviora@regalia-jp.io でも受け付ける）、`CHANGELOG.md`（Keep a Changelog。`[0.1.0]` に最初の版の機能の要約）、`.github/CODEOWNERS`（`* @ceviora/maintainers`）、`.github/ISSUE_TEMPLATE/{bug_report,feature_request,security_contact,config}.yml`（脆弱性は Security タブへ案内。`security_contact.yml` は自由記述の欄を持たず、private の経路が無いときの連絡の依頼だけ）、`.github/pull_request_template.md`（PR のその後を書く。maintainer が返事をし、テストして merge する）、`.github/dependabot.yml`（npm は `groups` で 1 本にまとめる。github-actions。weekly）。`NOTICE`（MIT なので不要。`THIRD_PARTY_NOTICES.md` で足りる）は作らない。`TRADEMARK.md` は置く（商標は出願しない。権利者は User）。
 - **公開の CI**: `ci.yml` は変えない。`codeql.yml` を足す（action は SHA 固定、`permissions` は job で `contents: read` と `security-events: write` だけ）。`scorecard.yml` を足す。OpenSSF Scorecard でリポジトリを測る workflow で、手動でだけ動き、権限は `contents: read` だけ、`cache-mode: none`。結果は実行の記録に残すだけで、Scorecard の API には送らない（`publish_results: false`）。action は SHA で固定しているが、action が指す Docker イメージは tag の指定。`publish.yml` を足す。GitHub Release（prerelease ではない）`cli-v<version>` の publish で動き、手動の実行（`workflow_dispatch`）は build と test だけで publish しない。npm の Trusted Publishing（OIDC）と `--provenance`、environment `npm-publish` を使い、`NPM_TOKEN` は使わない。流れは次のとおり（正典は workflow 自身）。
   1. build: esbuild と yaml だけを入れた最小の木で（版は checkout した `package.json` から読み、`pnpm-lock.yaml` の integrity と照合する）tarball を 1 回作り、`scripts/check-cli-tarball.mjs` で、許可した形のファイルだけであること・bin 6 本が起動すること・`incidents/` に部分的な定義（`match.partial: true`）が無いことを確かめる。build job は `--no-fetch-count` を付けて流す（typescript を入れないため）。
   2. test: 同じ bytes の sha512 を確かめ、`pnpm install` の後で同じ check を流し（fetch の数えを含む。`dist/*.mjs` を TypeScript の parser で読み、名前 `fetch` を数える。持てるのは `ceviora-replay.mjs` だけ）、CLI の test を流す。
@@ -104,7 +110,7 @@ repo は **public で、空で**作る（README やライセンスを自動で�
   | Deno                    | 無し（黙示）                 | denoland/deno の .github/CONTRIBUTING.md   |
   | React・Express・VS Code | 判定できず（件数に入れない） | 未確認                                     |
 
-- **参考にした repo にそろえなかったもの**: (1) その repo が公開している開発の運用の規則（エージェント用の設定にあたるもの）は出さない。この repo では運用の仕組みを丸ごと除外する（§3）。(2) `ci.yml` に security の job は無い。依存の audit は `security.yml` にある（2026-12-31 に追加。§7）。ライセンスの検査はローカルの gate だけで、SBOM の job は無い。(3) `SECURITY.md` はメールの窓口を持たない（§5）。(4) 公開 repo の Actions は無料なので、private の repo の「GitHub Actions に課金しない」方針には当たらない。
+- **参考にした repo にそろえなかったもの**: (1) その repo が公開している開発の運用の規則（エージェント用の設定にあたるもの）は出さない。この repo では運用の仕組みを丸ごと除外する（§3）。(2) `ci.yml` に security の job は無い。依存の audit は `security.yml` にある（2026-12-31 に追加。§7）。ライセンスの検査はローカルの gate だけで、SBOM の job は無い。(3) `SECURITY.md` は 2027-01-01 までメールの窓口を持たなかった（§5）。(4) 公開 repo の Actions は無料なので、private の repo の「GitHub Actions に課金しない」方針には当たらない。
 
 決まったこと（User、2026-12-23）: (1) owner は専用の GitHub organization `ceviora` の repo `ceviora`（CODEOWNERS の `@ceviora/maintainers` は、その team を作れば有効になる）、(2) 商標は出願せず、`TRADEMARK.md` を置き、権利者は User、(3) license は MIT のまま、(4) commit の名義は権利者の名前と GitHub の noreply、npm の organization `ceviora` は push の前に確保し、初回の版の provenance 無しを受け入れる。公開のときの設定（§5 の一覧）は公開のときに行う。残る User の判断は、公開そのものの go / no-go だけ。
 
@@ -112,4 +118,4 @@ repo は **public で、空で**作る（README やライセンスを自動で�
 
 - 履歴・内部の運用・個人の識別情報は公開に出ない。公開に出るものは、許可したものだけになる。
 - 公開 repo と private の repo の差は、書き出しの除外と overlay だけで、digest で確かめられる。
-- 外部の貢献は private を経由するので、取り込みの手間がかかる。公開 repo の PR は 1 度 close される。
+- 外部の貢献は両方の repo で 1 回ずつ merge する。手間がかかり、private 側の merge を忘れると次の snapshot が止まる。

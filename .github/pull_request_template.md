@@ -13,6 +13,6 @@
 - [ ] I did not change existing tests to make the change pass.
 - [ ] The pull request is one change, with a Conventional Commits title.
 
-## Note on how this repository works
+## What happens next
 
-This repository is a snapshot of a private development repository, so a pull request here is not merged on GitHub. It is taken into the private repository (with you as the author there), goes through review and checks there, and the next snapshot carries it. This pull request is then closed with a link to the commit. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+A maintainer answers here and tests the change. If we accept it, we merge this pull request with you as the author; if not, we say why. See [CONTRIBUTING.md](../CONTRIBUTING.md).

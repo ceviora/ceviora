@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement in one of two ways: use GitHub's "Report content" feature on the offending issue, pull request or comment and choose "Report to repository admins" (available when the repository's owner has turned on reported content), or contact a maintainer of this repository through their GitHub profile. This project does not run an email address for reports. Do not use this route for security vulnerabilities; see [SECURITY.md](./SECURITY.md).
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement in one of three ways: use GitHub's "Report content" feature on the offending issue, pull request or comment and choose "Report to repository admins" (available when the repository's owner has turned on reported content), contact a maintainer of this repository through their GitHub profile, or write to ceviora@regalia-jp.io. Do not use these routes for security vulnerabilities; see [SECURITY.md](./SECURITY.md).
 
 All complaints will be reviewed and investigated promptly and fairly.
 

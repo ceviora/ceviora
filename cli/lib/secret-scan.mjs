@@ -24,7 +24,8 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { KEY_START, lastKeyLine } from './private-key.mjs';
+import { KEY_START } from './key-text.mjs';
+import { lastKeyLine } from './private-key.mjs';
 import {
   existsSync,
   lstatSync,

@@ -8,9 +8,9 @@ Ceviora is a security monitoring platform, so we take reports about its own secu
 
 Please report vulnerabilities **privately**, through GitHub's private vulnerability reporting: [report a vulnerability](https://github.com/ceviora/ceviora/security/advisories/new), or open the **Security** tab of this repository and choose **Report a vulnerability** (a GitHub Security Advisory draft). Do not open a public issue, pull request or discussion for a vulnerability, and do not post details elsewhere before a fix is available.
 
-If you do not see **Report a vulnerability**, private reporting is not enabled on the repository you are looking at. Open a **Security contact request** issue (keep the title generic; the form has no field for details), and the maintainers will arrange a private channel.
+If you do not see **Report a vulnerability**, or cannot use GitHub, send your report by email to ceviora@regalia-jp.io. An email is not encrypted from end to end. If you want to encrypt it, tell us before you write the details.
 
-Include, as far as you can:
+Include in the report, as far as you can:
 
 - the affected component (a route, a module, the CLI) and the version or commit,
 - steps to reproduce, and the impact you expect,

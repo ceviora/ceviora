@@ -795,3 +795,14 @@ it('many headers do not make the scan slow', () => {
     expect((user + system) / 1000, line).toBeLessThan(2500);
   }
 }, 60_000);
+
+it('many keys in one line read the line below them once', () => {
+  const [header] = block('', []);
+  const line = `${header}${'aB3dE5gH'.repeat(4)} `.repeat(14_000);
+  for (const below of [' ', '"', '\\n']) {
+    const before = process.threadCpuUsage();
+    scanLines([line, below.repeat(130_000)], { path: 'x' });
+    const { user, system } = process.threadCpuUsage(before);
+    expect((user + system) / 1000, JSON.stringify(below)).toBeLessThan(2500);
+  }
+});

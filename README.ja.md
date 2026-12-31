@@ -137,4 +137,5 @@ pnpm install
 
 - [CLI ガイド](./cli/docs/guide.ja.md)・[サーバーガイド](./docs/docker.ja.md)・[運用者向けプライバシー情報](./docs/operator-privacy.ja.md)・[設計記録](./docs/adr/)
 - [コントリビューションガイド](./CONTRIBUTING.ja.md)・[脆弱性の報告](./SECURITY.ja.md)・[変更履歴](./CHANGELOG.md)
+- お問い合わせ: 質問は [Discussions](https://github.com/ceviora/ceviora/discussions) へ、不具合の報告は [issue](https://github.com/ceviora/ceviora/issues/new/choose) へお寄せください。メールの宛先は ceviora@regalia-jp.io です。
 - ライセンス: [MIT](./LICENSE)・[サードパーティのライセンス表示](./THIRD_PARTY_NOTICES.md)。名称とロゴは[商標](./TRADEMARK.ja.md)です。

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Do not describe the vulnerability here: this issue is public. First try the **Security** tab of this repository and choose **Report a vulnerability** (see SECURITY.md). If that button is not there, tick the box below and submit. The maintainers will arrange a private channel. This form has no text field on purpose.
+        Do not describe the vulnerability here: this issue is public. First try the **Security** tab of this repository and choose **Report a vulnerability** (see SECURITY.md). If that button is not there, write to ceviora@regalia-jp.io, or tick the box below and submit: a maintainer will then invite you to a private page on GitHub (a draft security advisory). This form has no text field on purpose.
   - type: checkboxes
     id: confirm
     attributes:

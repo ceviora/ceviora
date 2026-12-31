@@ -135,4 +135,5 @@ Then follow [Develop Ceviora](./docs/development.md).
 
 - [CLI guide](./cli/README.md), [server guide](./docs/docker.md), [privacy notes for operators](./docs/operator-privacy.md), [design decisions](./docs/adr/)
 - [Contributing](./CONTRIBUTING.md), [reporting a vulnerability](./SECURITY.md), [changes](./CHANGELOG.md)
+- Contact: ask in [Discussions](https://github.com/ceviora/ceviora/discussions), report a bug in an [issue](https://github.com/ceviora/ceviora/issues/new/choose), or write to ceviora@regalia-jp.io.
 - License: [MIT](./LICENSE). [Third-party notices](./THIRD_PARTY_NOTICES.md). The name and the logos are [trademarks](./TRADEMARK.md).

@@ -29,12 +29,13 @@ pnpm exec vitest run <the files you changed or added>
 
 - Keep a pull request to one change. Say what it does and why, and how you tested it.
 - Use a Conventional Commits title (`fix(api): ...`, `feat(vendors): ...`). A git hook that `pnpm install` sets up refuses a commit message in another form.
-- This repository is a snapshot of a private development repository (see `docs/adr/0030-oss-publication-snapshot.md`). A pull request here is not merged on GitHub: it is taken into the private repository with its author kept there, and the next snapshot carries it. The snapshot commit names you as `Co-authored-by` with a name you agree to (a GitHub noreply address is recommended).
-- When that happens, the pull request is closed with a link to the commit that took it in.
+- We merge pull requests here, with you as the author. Your name and an e-mail address of yours stay in the public history. If you do not want to show your address, turn on "Keep my email addresses private" in your GitHub e-mail settings, and use your GitHub noreply address in your commits. We aim to give a first answer within a week. If you hear nothing, leave a comment.
+- The maintainers develop Ceviora in a private repository and publish its state here as snapshot commits (see `docs/adr/0030-oss-publication-snapshot.md`). Before we merge your change, we run the same tests on it there, with a review. After the merge we take it into that repository as well, so the next snapshot keeps it.
+- We may ask for changes, or push a small fix to your branch if you allow it. If we cannot take a change, we say why.
 - Prettier is the formatter; run it on the files you changed (`pnpm exec prettier --write <files>`), not on whole directories.
 - CI runs typecheck, lint, the tests (with PostgreSQL and Redis services) and the build. CodeQL also runs on the repository.
 - The Security workflow checks the settings of the workflows and looks for secrets in the files and in the git history. Its public log does not say where a secret is: `node cli/bin/ceviora-credentials.mjs --history --show-details` shows it on your machine. If the secret is real, revoke it first; removing the line is not enough. If a test needs a fake value, add `ceviora-credentials-ignore` in a comment on that line, in the same commit as the value: the check reads the history, so a comment added in a later commit does not help. If the value is committed already, rewrite that commit.
-- Dependabot opens pull requests here only to fix vulnerabilities. They are not merged in this repository either: the update is made and tested in the private repository, and the next snapshot carries it. Such a pull request is closed with a link to that commit.
+- Dependabot opens pull requests here only to fix vulnerabilities. Those are not merged here: the maintainers make and test the update in the private repository, and the next snapshot carries it. Such a pull request is closed with a link to that commit.
 
 ## Documentation
 

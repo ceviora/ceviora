@@ -21,14 +21,12 @@
 import { isExampleKey, placeholderReason } from './example-value.mjs';
 import {
   AFTER_ESCAPE,
-  bodyInLine,
   KEY_START,
   KEY_WORDS,
-  keyEnd,
-  keyState,
   oncePerLine,
   unescape,
-} from './private-key.mjs';
+} from './key-text.mjs';
+import { bodyInLine, keyEnd, keyState } from './private-key.mjs';
 
 export { placeholderReason };
 
@@ -132,21 +130,25 @@ function validEntropy(secret, ctx, match) {
   return mixed && h >= (suspicious ? 3.8 : 4.5);
 }
 
-// Looks `lines` lines around `ctx.index` (inclusive) for a match of `regex` that is not itself an example.
-function nearby(ctx, regex, lines) {
-  const from = Math.max(0, ctx.index - lines);
-  const to = Math.min(ctx.lines.length - 1, ctx.index + lines);
-  for (let i = from; i <= to; i++) {
-    for (const m of ctx.lines[i].matchAll(regex))
-      if (!placeholderReason(m[0])) return true;
-  }
-  return false;
+/** Says whether a match of `regex` that is not itself an example stands within `distance` lines (each is read once). */
+function nearby(regex, distance) {
+  const named = oncePerLine(line =>
+    Array.from(line.matchAll(regex)).some(m => !placeholderReason(m[0]))
+  );
+  return ({ lines, index }) => {
+    const to = Math.min(lines.length - 1, index + distance);
+    for (let i = Math.max(0, index - distance); i <= to; i++)
+      if (named(lines, i)) return true;
+    return false;
+  };
 }
+const awsKeyIdNearby = nearby(AWS_KEY_ID, 3);
+const serviceAccountNearby = nearby(/"type"\s*:\s*"service_account"/g, 40);
 
 function validAwsSecret(secret, ctx) {
   if (!(/[A-Z]/.test(secret) && /[a-z]/.test(secret) && /\d/.test(secret)))
     return false;
-  return nearby(ctx, AWS_KEY_ID, 3);
+  return awsKeyIdNearby(ctx);
 }
 
 // a quote, also as strings inside strings write it: \\", \\u0022, \\x22
@@ -221,7 +223,7 @@ function verifyWireguard(secret, _ctx, _end, match) {
 }
 
 function validGcp(_secret, ctx) {
-  return nearby(ctx, /"type"\s*:\s*"service_account"/g, 40);
+  return serviceAccountNearby(ctx);
 }
 
 const LOWER = { critical: 'high', high: 'medium', medium: 'low', low: 'low' };
