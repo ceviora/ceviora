@@ -97,13 +97,15 @@ function writePermissions(permissions) {
     .map(([scope]) => `${scope}: write`);
 }
 
+/** Stands for the environment of a job whose name the workflow computes. No environment can have this name. */
+export const COMPUTED_ENVIRONMENT = '${{ ... }}';
 const environmentOf = job => {
-  const env =
-    typeof job?.environment === 'string'
-      ? job.environment
-      : job?.environment?.name;
-  if (env === undefined) return null;
-  return typeof env === 'string' && !env.includes('${{') ? env : 'dynamic';
+  const value = job?.environment;
+  const env = value !== null && typeof value === 'object' ? value.name : value;
+  if (env === undefined || env === null) return null;
+  if (typeof env === 'object') return COMPUTED_ENVIRONMENT;
+  const name = String(env); // YAML reads 2024 and true as a number and a boolean
+  return name.includes('${{') ? COMPUTED_ENVIRONMENT : name;
 };
 
 function readYaml(text) {

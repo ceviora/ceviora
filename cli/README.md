@@ -20,10 +20,14 @@ Requires Node.js 22.23.4 or later in the 22 line, 24.22.1 or later in the 24 lin
 One command, in a directory outside your repositories. No server, no account and no token:
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.3 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.4 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
-If you looked for secrets with 0.2.2 or earlier, run `ceviora-credentials` again, with `--history` as well: those versions miss some private keys, among them the OpenSSH ones without a passphrase, and then report that no secrets were found. Replace every key it finds, and update the version and the integrity in your workflows.
+The command names the version that this text belongs to. To see the newest one, run `npm view @ceviora/cli version --registry=https://registry.npmjs.org/`.
+
+If you looked for secrets with 0.2.3 or earlier, run `ceviora-credentials` again, with `--history` as well: those versions miss some private keys, among them key files such as `.p12` and `.der` and keys in base64 without a header, and then report that no secrets were found. 0.2.2 and earlier also miss OpenSSH keys without a passphrase. Replace every key it finds, and update the version and the integrity in your workflows.
+
+If you used `ceviora-replay card --inventory` with 0.2.3 or earlier, make the card again: it could say `rotated` for a secret whose update it could not check, so the old value may still be in use.
 
 The demo runs on made-up data and makes no network call. Then check a repository of yours; neither command sends anything:
 
@@ -38,12 +42,12 @@ This way is for a first look. It does not compare the package with a recorded in
 
 The npm package is `@ceviora/cli` and nothing else. Do not run a name without the scope, such as `npx ceviora-check`: anybody can publish a package under such a name, and it would run with your tokens. Naming the scoped package is not enough with npx either: inside a repository, npx follows the `.npmrc` and the `node_modules` of that repository, which can put other code in its place. Use the steps below.
 
-Pin the exact version and check the bytes you downloaded against a recorded integrity (see "Pinning" below). The value for `EXPECTED` is in the [release notes](https://github.com/ceviora/ceviora/releases) of the version; while it is not filled in, the steps stop with `integrity mismatch`. Do not use `latest` or a range in CI. Install into a directory of its own, not the repository: the repository's `.npmrc` (a registry override) and `package.json` must not take part. The steps below stop, and install nothing, when a step fails or the integrity of the tarball differs. They print the directory: the other commands are in its `node_modules/.bin/`.
+Pin the exact version and check the bytes you downloaded against a recorded integrity (see "Pinning" below). The value for `EXPECTED` is in the [release notes](https://github.com/ceviora/ceviora/releases) of the version; while it is not filled in, the steps stop with `integrity mismatch`. Do not use `latest` or a range in CI. The CI examples below name the last version whose integrity was recorded when this text was written, which can be one before this one: take the newest version and its integrity from the release notes. Install into a directory of its own, not the repository: the repository's `.npmrc` (a registry override) and `package.json` must not take part. The steps below stop, and install nothing, when a step fails or the integrity of the tarball differs. They print the directory: the other commands are in its `node_modules/.bin/`.
 
 ```sh
 (
   set -e
-  V=0.2.3
+  V=0.2.4
   EXPECTED='sha512-<the value you recorded when you reviewed this version>'
   dir="$(mktemp -d)"; cd "$dir"
   npm pack "@ceviora/cli@${V}" --json --ignore-scripts --registry=https://registry.npmjs.org/ > pack.json
@@ -129,15 +133,15 @@ A reusable workflow (`uses: ./.github/workflows/x.yml`) is judged with the privi
 ceviora-credentials [--path .] [--history] [--entropy] [--format text|json|sarif] [--out <file>] [--baseline <file>]
 ```
 
-| Code | Meaning                                                                                                                                                  |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | No secrets found. The rules know certain forms only: this is no proof that there are none                                                                |
-| 1    | Secrets found                                                                                                                                            |
-| 2    | The scan could not be made or is incomplete (unreadable file, file over 1 MiB, shallow or partial clone with `--history`, git failing), or a usage error |
+| Code | Meaning                                                                                                                                                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | No secrets found. The rules know certain forms only: this is no proof that there are none                                                                                                                                                                                  |
+| 1    | Secrets found                                                                                                                                                                                                                                                              |
+| 2    | The scan could not be made or is incomplete (unreadable file, file over 1 MiB, shallow or partial clone with `--history`, more than 100,000 binary files or 1 GiB of them in the history, a file with more base64 than can be put together, git failing), or a usage error |
 
 The default output gives counts and rule ids only; paths and lines need `--show-details` (never together with `--public`), except in a SARIF report, which always has them (it needs `--out`, and is refused with `--public`). Secret values, parts of them, their hashes and the lines they are on are never printed.
 
-Private keys are found in the forms that `ssh-keygen`, `openssl`, `gpg --armor`, PuTTYgen and `age-keygen` write, as a JSON Web Key, and in a WireGuard configuration (`PrivateKey`, `PresharedKey`), with or without a passphrase, also inside a string of source code or JSON. A PEM, PuTTY or SSH.com file is also found as base64, as in a Kubernetes Secret or a kubeconfig. Among the forms that are not found: binary files (`.p12`, `.jks`, `.der`; the output counts them as skipped), the bare output of `wg genkey`, base64 of other files, and keys that are compressed, URL-encoded or written as hex.
+Private keys are found in the forms that `ssh-keygen`, `openssl`, `gpg`, PuTTYgen, `age-keygen` and `wg genkey` write, and as a JSON Web Key, with or without a passphrase. They are found as files, also binary ones (`.der`, OpenPGP) and in key stores (`.p12`, `.jks`, `.jceks`), in strings of source code, JSON, URLs and scripts, and in base64 without a header, as in `JWT_PRIVATE_KEY=MII...` or a Kubernetes Secret. A text with a key in it, such as a WireGuard configuration, a JSON Web Key or a settings file, is also read when it is one string of base64. `--history` reads the binary files of the history as well, up to 1 MiB each: larger ones are left out and counted as "over 1024 KiB". A key store has the rule `private-key-store`; put the path of a store that is only for tests in `.ceviora-credentials-ignore`. The fingerprint of a binary key is made from its path and kind, not from its content: once it is ignored, another key at the same path is not reported either. Among the forms that are not found: OpenVPN and minisign keys, keys written as hex, keys in an archive or compressed file, keys in a file whose extension says that it is something else (`.bin`, `.png`), UTF-16 text without a byte order mark, and UTF-16 text in the history. A key in a text whose base64 is wrapped into lines, as `base64` writes it without `-w 0`, can be missed: decode such a file and scan the result. A file that begins with the PEM header of a key or a certificate is found also when its base64 is wrapped.
 
 ### `ceviora-vendors`
 
@@ -177,17 +181,17 @@ ceviora-replay card --collection collection.json --incident <id>
 - A run is in the period when one of its job attempts ran in it (the jobs' start and end times; a job with no end time lasted until the run's last update), not when its metadata was last updated; a job without a time falls back on the run's own times, from its creation (`run_started_at` is the last attempt's start, so it is not used).
 - `--until <time>` makes `collect` look past the end of the period. For an npm campaign, a run after the period whose lockfile pulls an affected version in is listed to check by hand (`lockfile-hit-after-period`), and the rotation checks compare with the last run listed.
 - `card` reads only files. It writes `ceviora-card.json` and `ceviora-card.txt` (or `--stdout`). In a public repository, when it is not known whether the repository is public, or when `CI` is true, secret names are replaced by counts unless you pass `--show-names`. **`collection.json` and the `--inventory` file are not redacted: they hold the names and run data as they are. They also hold the full text of every workflow, lockfile and action file that was read, including other repositories' `action.yml`. Keep them out of the repository and do not share them.** Output files are written mode 0600, and never through a symbolic link.
-- `--inventory` is a JSON file `{"repository": [...], "environments": {"name": [...]}, "organization": [...], "dependabot": [...]}` of the GitHub "list secrets" output (names and `updated_at` only; an administrator makes it, for example with `gh api "repos/OWNER/NAME/actions/secrets?per_page=100"`; for more than 100 names, join the `secrets` of every page). It gives the upper bound for variants that read runner memory and checks each secret was updated after the incident (the oldest `updated_at` of a name kept in several places counts). A file of another form, such as that output as it is, or a list that holds fewer names than its `total_count`, is refused (exit 2).
+- `--inventory` is a JSON file `{"repository": [...], "environments": {"name": [...]}, "organization": [...], "dependabot": [...]}` of the GitHub "list secrets" output (names and `updated_at` only; an administrator makes it, for example with `gh api "repos/OWNER/NAME/actions/secrets?per_page=100"`; for more than 100 names, join the `secrets` of every page). It gives the upper bound for variants that read runner memory and checks each secret was updated after the incident (the oldest `updated_at` of a name kept in several places counts). Give the list of every environment that your workflows use, also when it is empty: when a copy has no `updated_at`, or the list of an environment that an affected job used is missing, the card says `updated_at unknown`, names the place, and ends with exit code 3 (2 when the card is incomplete for another reason). It says so as well when the workflow computes the name of the environment, because the card cannot tell which one the job used. For a repository of an organization, give the list of the organization too: without it the card says that a secret of the same name there was not checked, but does not count it as unknown. GitHub lists the Dependabot secrets of an organization apart (`orgs/ORG/dependabot/secrets`): when Dependabot started an affected run, join them to the `dependabot` list. A name that is in none of the lists is shown as deleted or never set, and a Dependabot secret of an organization's repository as unknown, unless the `organization` list is empty: the card then takes it that there is no organization. Such a name that is still in none of the lists after you joined them stays unknown, because the card cannot tell whether you did: check it by hand. For a repository of a personal account write `"organization": []`. A file of another form, such as that output as it is, or a list that holds fewer names than its `total_count`, is refused (exit 2).
 - Dependabot's runs are judged like the others; their secrets are Dependabot secrets of the same names and are marked so. A pull request from a fork is left out only in a public repository; elsewhere it is listed with the reason `fork-pull-request`.
 - Incident definitions are in `incidents/` (a drill template too). Some have a partial package list (`match.partial`), and say why under `unverified`. **The shipped definitions are reference information and can be incomplete: compare them with the official advisory.** For some packages no statement of the owner was found; the list then rests on OSV and the npm registry, and the definition says so. A definition describes an attack on the packages, not a fault of their owners; if one is wrong, open an issue. Values that could not be verified are listed under `unverified` and printed on the card. A definition with a partial package list (`match.partial`) makes the card incomplete (exit 2) whatever it finds: complete the list from your advisory feed first. The sources of each definition are listed in its `sources`; the package lists, commit identifiers and times are extracted from them and reformatted. They include the GitHub Advisory Database (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/) and the OpenSSF Malicious Packages repository (Apache-2.0), both also via OSV.dev, the metadata of the npm registry, the public notices of the affected projects and companies, reports of third parties in issues that the affected project answered, and the notice of a government agency (CISA) (facts such as package names, versions, commit identifiers and times only). See THIRD_PARTY_NOTICES.md of the repository.
-- The card lists GitHub secrets only, not credentials a job got another way (OIDC, the disk of a self-hosted runner, an external vault). "rotated" means that the secret was updated in GitHub, not that the old value was revoked.
+- The card lists GitHub secrets only, not credentials a job got another way (OIDC, the disk of a self-hosted runner, an external vault). A job with `id-token: write` has a line of its own, about the cloud account that trusts it. "updated on GitHub" means that the secret was updated there, not that the old value was revoked: the card says that it did not check the old values.
 - What the files cannot show is asked about, not dropped: a pull request's base commit, `pull_request_target` and `workflow_run` runs (the workflow that ran is not the one at the commit), reusable workflows that cannot be resolved, dynamic `uses`, installs outside the lockfile. A package that a JavaScript or Docker action carries inside its bundle or image is not visible and is not asked about (a permanent limit).
 
-| Code | Meaning                                                                                                                       |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 0    | The card is complete and no run needs a check by hand                                                                         |
-| 2    | Incomplete (collection stopped, window not covered, no older run found, partial definition) or wrong usage: do not rely on it |
-| 3    | The card is complete, but some runs need a check by hand (`status: needs-review`)                                             |
+| Code | Meaning                                                                                                                                             |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The card is complete and nothing needs a check by hand. It does not say that the response is finished                                               |
+| 2    | Incomplete (collection stopped, window not covered, no older run found, partial definition) or wrong usage: do not rely on it                       |
+| 3    | The card is complete, but something needs a check by hand (`status: needs-review`): a run, or with `--inventory` a secret whose update is not known |
 
 ## What is sent, and what is not
 
@@ -218,7 +222,7 @@ Which npm packages count as private:
 
 ### Without a server
 
-Two checks that send nothing and need no secret. Replace each `<40-character commit SHA>` with a commit you have reviewed. The integrity is the one of the version in `CEVIORA_CLI_VERSION`: check that it is the value in the [release notes](https://github.com/ceviora/ceviora/releases):
+Two checks that send nothing and need no secret. Replace each `<40-character commit SHA>` with a commit you have reviewed. The integrity is the one of the version in `CEVIORA_CLI_VERSION`: check that it is the value in the [release notes](https://github.com/ceviora/ceviora/releases). The example still names 0.2.3, which misses some private keys (see [Try it](#try-it)): use 0.2.4 or later, with its integrity from the release notes.
 
 ```yaml
 name: ceviora
@@ -268,7 +272,7 @@ jobs:
 
 ### With a Ceviora server
 
-This one adds the dependency check, and GitHub Issues for what is found.
+This one adds the dependency check, and GitHub Issues for what is found. It still names 0.2.3 as well, which misses some private keys: use 0.2.4 or later, with its integrity from the release notes.
 
 Rules this example follows:
 

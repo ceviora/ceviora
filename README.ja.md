@@ -73,10 +73,10 @@ Revoke, in this order (nothing is revoked automatically):
   3. Take tensorlake 0.5.143 or 0.5.145, the versions the advisory names, and rebuild the lockfile and the CI cache.
 
 Check that it is done:
-  - secret AWS_ACCESS_KEY_ID (certain): rotated 2026-10-09T08:00:00.000Z
-  - secret AWS_SECRET_ACCESS_KEY (certain): rotated 2026-10-09T08:00:00.000Z
-  - secret NPM_TOKEN (certain): NOT rotated since 2026-05-02T08:00:00.000Z
-  - secret DOCS_TOKEN (possible): NOT rotated since 2026-05-02T08:00:00.000Z
+  - secret AWS_ACCESS_KEY_ID (certain): updated on GitHub 2026-10-09T08:00:00.000Z
+  - secret AWS_SECRET_ACCESS_KEY (certain): updated on GitHub 2026-10-09T08:00:00.000Z
+  - secret NPM_TOKEN (certain): NOT updated since 2026-05-02T08:00:00.000Z
+  - secret DOCS_TOKEN (possible): NOT updated since 2026-05-02T08:00:00.000Z
 ```
 
 </details>

@@ -47,13 +47,13 @@ macOS や zsh を使うとき: 下のブロックにはコメントがあり、�
 
 ## 1. 版の付け方
 
-- SemVer。0.x の間は、仕様の変更（終了コードの意味、`--findings-out` の形、サーバーの契約 `contractVersion`）を minor、修正を patch で上げる。1.0.0 は、終了コードとサーバーの契約を凍結する判断の後。
+- SemVer。0.x の間は、仕様の変更（終了コードの意味、`--findings-out` の形、サーバーの契約 `contractVersion`）を minor、修正を patch で上げる。見逃しや、誤って安心させる答えの修正は、そのために検出が増えたり終了コードが厳しくなったりしても patch にし（範囲で指定する利用者にも届けるため）、変更履歴に書く。検査を緩める変更は minor。1.0.0 は、終了コードとサーバーの契約を凍結する判断の後。
 - 版は `cli/package.json` の `version` が唯一の正典（リポジトリ直下の `package.json` のアプリの版とは独立）。公開物では overlay の `cli/package.json` が入るので、版を上げるときは `oss/overlay/cli/package.json` も同じ版にする（書き出しは、元の `cli/package.json` が変わると overlay の追随を求めて失敗する）。
 - tag は `cli-v<version>`（例 `cli-v0.1.0`）。workflow は tag の版と `cli/package.json` の `version` が一致することを確かめる。同じ版を再 publish することはできない（npm は不可）。誤って出した版は `npm deprecate` で警告し、直した patch を出す。`npm unpublish` は依存する人の CI を壊すので、秘密の混入など緊急のときだけ（72 時間以内）。
 
 ## 2. 公開の流れ
 
-1. **private の repo で版を上げる**（通常の変更として、`chore(cli): release <version>`）。同じ変更で、`oss/overlay/CHANGELOG.md` の `[Unreleased]` の項目を見出し `[<version>]`（`cli/package.json` の版。日付は書かない）に移す。上の 0 を確かめ、merge する。`0.1.0` は、`0.0.1` を npm に出した後にだけ merge する。手動で実行した workflow は `cli/package.json` の版をそのまま作るので、`0.1.0` を手で出すと、その版には provenance がずっと付かない。
+1. **private の repo で版を上げる**（通常の変更として、`chore(cli): release <version>`）。同じ変更で、`oss/overlay/CHANGELOG.md` の `[Unreleased]` の項目を見出し `[<version>]`（`cli/package.json` の版。日付は書かない）に移す。その前に、`npm view @ceviora/cli version --registry=https://registry.npmjs.org/` が `scripts/cli-released.json` の最後の版と同じことを確かめる。違えば、公開の後の更新（4）を忘れている。ただし、取り下げた版（Rollback）のために違うときは足さない。`cli/README.md`（と `oss/overlay/` の写し）と `cli/docs/guide.ja.md` の、integrity の値を並べて書いていない版（`@ceviora/cli@...` と `V=`）も新しい版にする。この README は npm に出す package に入り、自分の版を案内するため。GitHub Actions の例は公開の後まで変えない（4）。上の 0 を確かめ、merge する。`0.1.0` は、`0.0.1` を npm に出した後にだけ merge する。手動で実行した workflow は `cli/package.json` の版をそのまま作るので、`0.1.0` を手で出すと、その版には provenance がずっと付かない。
 2. **snapshot を公開 repo に反映する**（ADR-0030 §1。3 つの digest の一致を確かめてから push する）。
 3. **公開 repo で GitHub Release を作る。** tag は `cli-v<version>`、対象は反映した commit。prerelease にしない（prerelease は publish しない）。
 4. **workflow が動く。** build（最小の木で tarball を 1 回作り、`scripts/check-cli-tarball.mjs` で検査）→ test（同じ bytes を確かめ、検査し、CLI の test）→ publish。publish job は environment `npm-publish` の承認を待つ。**承認は release owner が GitHub の画面で行う。** 承認の前に、job summary の tarball と integrity を見る。
@@ -102,10 +102,11 @@ npm view @ceviora/cli@$V version dist.integrity dist.tarball dist.attestations  
 - 先に、公開した版と integrity を `scripts/cli-released.json` の最後に足す（すべての文書をそろえるまでテストが落ちる）。`cli/README.md` の GitHub Actions の例にある `CEVIORA_CLI_VERSION` と `CEVIORA_CLI_INTEGRITY` を、公開した版の値に更新する。integrity は **公開後に、実際に落とした tarball から計算した値**（上の 3-1: `npm pack "@ceviora/cli@<V>"` の tgz を `openssl dgst -sha512 -binary <tgz> | base64 -w0` したもの。workflow の job summary の値と同じこと）を使う。`npm view ... dist.integrity`（registry の metadata）をそのまま写さない。publish の前に推測で書かない。
 - 利用者側の例は、`$RUNNER_TEMP` で `npm pack` した tgz のハッシュを `CEVIORA_CLI_INTEGRITY` と比べ、一致したときだけ、その tgz を `npm install --prefix "$RUNNER_TEMP/ceviora" --ignore-scripts` で入れる形にしてある（リポジトリ直下には入れない。`.npmrc` と `package.json` の依存を持ち込まないため）。
 - README の action の SHA（`actions/checkout` など）は、利用者が自分で確認した SHA に置き換える placeholder のまま。Ceviora が SHA を保証するものではない、と案内に書く。
-- 版は、`README.md`・`README.ja.md`・`cli/README.md` の「試す」のコマンド（と `oss/overlay/` の写し）、`cli/README.md` の日本語版の `cli/docs/guide.ja.md` にもある。後の 2 つには GitHub Actions の例が 2 つずつある。`git grep -nE "@ceviora/cli@[0-9]|CEVIORA_CLI_(VERSION|INTEGRITY):|V=[0-9]"` ですべて見つける。
+- 版は、`README.md`・`README.ja.md` の「試す」のコマンド（と `oss/overlay/` の写し）にもあり、公開の後に更新する。`cli/README.md` と、その日本語版の `cli/docs/guide.ja.md` には GitHub Actions の例が 2 つずつあり、ほかの版は版を上げる変更で先に直してある（2 の 1）。`git grep -nE "@ceviora/cli@[0-9]|CEVIORA_CLI_(VERSION|INTEGRITY):|V=[0-9]"` ですべて見つける。
 - LP は、版・デモの出力・侵害の定義を公開済みのパッケージから取る。`scripts/cli-released.json` が main に入った後、LP を出し直す（`pnpm landing:release`）。
 - 版を上げるたびに、案内の版と integrity を更新する PR を出す（Dependabot / Renovate の対象にしない: integrity の更新を人が確かめる）。
 - 利用者向けの周知（リリースノート）には、版、integrity（上の形で計算した値）、provenance の確認コマンド（`npm view ... dist.attestations` と `npm audit signatures`）、変更点を書く。
+- 前の版の見逃しを直した版では、3 の確認の後、release owner の承認を得て、影響する版の利用者に知らせる。影響するすべての版のリリースノートの先頭に、直した版を名指しした注意書きを置き、`npm deprecate` の文もすべての版で改める（古い文が、影響する版を案内していることがある）。主になるのは注意書き。案内で使う `npm pack` は非推奨の警告を出さない。版を上げる変更では、まだ影響する版のままの `cli/README.md` と `cli/docs/guide.ja.md` の GitHub Actions の例の前に、その版を名指しで書く。例を更新するときに外す。
 
 ## 5. 失敗したとき
 
@@ -127,5 +128,5 @@ grep -cE '_auth|_password|^[[:space:]]*(key|cert)[[:space:]]*=' .npmrc
 ## Rollback
 
 - Trigger: 利用者の CI が壊れる、配布物に秘密や不要なファイルが入った、integrity が合わない。
-- Steps: `npm deprecate`、直した patch 版の publish、案内（README の版と integrity）を前の版へ戻す PR。dist-tag の付け替え（`npm dist-tag add @ceviora/cli@<good> latest`）で `latest` を戻せるが、案内は版で固定しているので、利用者は自分で版を上げるまで影響を受けない。
+- Steps: `npm deprecate`、直した patch 版の publish、案内を前の版へ戻す PR（`scripts/cli-released.json` の最後の行、GitHub Actions の例の版と integrity、`README.md`・`README.ja.md` の版。`oss/overlay/` の写しも）。`cli/README.md` と `cli/docs/guide.ja.md` の自分の版は戻さない。`cli/package.json` の版と同じでなければならず、直した patch 版で改まる。この PR を merge したら LP も出し直す（LP のインストールのコマンドは `scripts/cli-released.json` の最後の版を案内する）。build がその版の出力を受け付けないときは、LP の build から古い出力の読み取りを消した変更を先に戻す。dist-tag の付け替え（`npm dist-tag add @ceviora/cli@<good> latest`）で `latest` を戻せるが、案内は版で固定しているので、利用者は自分で版を上げるまで影響を受けない。
 - Validation: 3 の確認を、戻した版で行う。

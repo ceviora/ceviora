@@ -368,7 +368,7 @@ describe('the documents among themselves', () => {
       expect(card(f), f).toBe(en);
   });
 
-  it('names one version of the CLI everywhere', () => {
+  it('names one published version of the CLI everywhere', () => {
     const files = [
       'README.md',
       'README.ja.md',
@@ -385,13 +385,14 @@ describe('the documents among themselves', () => {
     const versions = new Map<string, string[]>();
     for (const f of files) {
       const t = read(f);
+      // The README of the package names its own version as well: usage-options-in-step.test.ts compares that one.
+      const own = f === 'cli/README.md';
       const found = [
-        ...[...t.matchAll(/@ceviora\/cli@(\d+\.\d+\.\d+)/g)].map(m => m[1]!),
-        ...[...t.matchAll(/CEVIORA_CLI_VERSION: '(\d+\.\d+\.\d+)'/g)].map(
-          m => m[1]!
-        ),
-        ...[...t.matchAll(/\bV=(\d+\.\d+\.\d+)\b/g)].map(m => m[1]!),
-      ];
+        /CEVIORA_CLI_VERSION: '(\d+\.\d+\.\d+)'/g,
+        ...(own
+          ? []
+          : [/@ceviora\/cli@(\d+\.\d+\.\d+)/g, /\bV=(\d+\.\d+\.\d+)\b/g]),
+      ].flatMap(pattern => [...t.matchAll(pattern)].map(m => m[1]!));
       for (const v of found) versions.set(v, [...(versions.get(v) ?? []), f]);
     }
     expect([...versions.keys()], JSON.stringify([...versions])).toHaveLength(1);

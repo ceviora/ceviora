@@ -219,7 +219,7 @@ export function demoCard(incident) {
     '',
     'What this card does not say:',
     '  - It shows what was within reach, not that a secret leaked. It is no proof of a leak, nor of the absence of one.',
-    '  - It revokes and rotates nothing. "Rotated" means that the secret was updated in GitHub after the period.',
+    '  - It revokes and rotates nothing. "Updated on GitHub" means that the secret was updated there after the period.',
     '    It does not mean that the old value was revoked: check that at the service that issued it.',
     '',
     'See the same data without the answer: ceviora-replay demo --inputs',

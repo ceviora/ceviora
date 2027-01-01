@@ -1,6 +1,6 @@
 {
   "name": "@ceviora/cli",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Find which CI secrets to rotate after a compromised npm package or GitHub Action. Also audits GitHub Actions workflows, scans for committed secrets and checks lockfiles.",
   "keywords": [
     "supply-chain-security",

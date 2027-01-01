@@ -66,8 +66,8 @@ demo     prints the card of a made-up repository, for the compromise of the npm 
          "dependabot": [...]} where each list is the output of the GitHub "list secrets" API (only name and
          updated_at are read). Enables the upper bound for variants that read runner memory and the rotation checks.
 
-Exit codes: 0 complete, 2 incomplete or wrong usage (do not rely on the card), 3 complete but some runs need a check by
-hand. Nothing is revoked automatically.
+Exit codes: 0 complete, 2 incomplete or wrong usage (do not rely on the card), 3 complete but something needs a check
+by hand: a run, or a secret whose update --inventory cannot tell. Nothing is revoked automatically.
 `;
 
 const MAX_INPUT_BYTES = 64 * 1024 * 1024;
@@ -170,6 +170,13 @@ export function parseArgs(argv) {
       '--until must be an ISO 8601 UTC time like 2025-03-16T00:00:00Z'
     );
   return options;
+}
+
+function summaryOf({ status, metrics: { runs, scope } }) {
+  const unknown = scope.updateUnknown
+    ? `, ${scope.updateUnknown} secret update(s) unknown`
+    : '';
+  return `card ${status}: ${runs.affected} affected, ${runs.needsReview} to check by hand${unknown}`;
 }
 
 export async function main(
@@ -293,7 +300,7 @@ export async function main(
   )
     card = redactNames(card);
   const text = renderText(card);
-  const summary = `card ${card.status}: ${card.metrics.runs.affected} affected, ${card.metrics.runs.needsReview} to check by hand`;
+  const summary = summaryOf(card);
   try {
     if (options.stdout) out(text);
     else {

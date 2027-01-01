@@ -26,7 +26,14 @@ import {
   oncePerLine,
   unescape,
 } from './key-text.mjs';
-import { bodyInLine, keyEnd, keyState } from './private-key.mjs';
+import {
+  bodyInLine,
+  ENCODED_KEY,
+  encodedKey,
+  isClosed,
+  keyEnd,
+  keyState,
+} from './private-key.mjs';
 
 export { placeholderReason };
 
@@ -152,9 +159,10 @@ function validAwsSecret(secret, ctx) {
 }
 
 // a quote, also as strings inside strings write it: \\", \\u0022, \\x22
-const QUOTE = `(?:\\\\*["']|\\\\{1,8}(?:u00|x)2[27])`;
+const QUOTE = `(?:\\\\*["']|\\\\{1,8}(?:u00|x)2[27]|%2[27]|&(?:quot|#3[49]|#x2[27]);)`;
+const COLON = '(?::|%3[Aa])';
 const JWK_TYPE = new RegExp(
-  `(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})kty${QUOTE}?\\s*:\\s*${QUOTE}?(?:RSA|EC|OKP)\\b`,
+  `(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})kty${QUOTE}?\\s*${COLON}\\s*${QUOTE}?(?:RSA|EC|OKP)\\b`,
   'g'
 );
 const NEAR = 8_000; // characters: the numbers of an RSA key of 4096 bits have 5,000
@@ -367,7 +375,9 @@ export const RULES = [
     // the span runs from the header to the matching -----END ... ----- or the end of the line: a one-line key has its
     // body in the line, and nothing of it may reach a fingerprint
     extend: keyEnd,
-    inLine: bodyInLine,
+    // the rest of the line belongs to the key: its body is there, and so is its end
+    inLine: (line, end, start) =>
+      bodyInLine(line, end, start) && isClosed(line, end, start),
     validate: (secret, ctx, _match, end) =>
       keyState(secret, ctx, end) !== 'none',
     verify: (secret, ctx, end) => keyState(secret, ctx, end) === 'body',
@@ -377,13 +387,29 @@ export const RULES = [
     ],
   },
   {
+    id: 'private-key-store',
+    title: 'Key store with a private key (PKCS#12, JKS)',
+    severity: 'critical',
+    priority: 10,
+    keywords: ['mi', '/u3+7q', 'zs7ozg'],
+    regex: ENCODED_KEY,
+    group: 0,
+    validate: (secret, ctx, _match, end) =>
+      encodedKey(secret, ctx, end) === 'store',
+    verify: () => true,
+    revoke: [
+      'Treat every private key in the store as compromised, whatever its password: generate new pairs, and replace the public half (certificate, signing key) everywhere it is trusted.',
+      'Change the password of the store, and every other place where the same password is used.',
+    ],
+  },
+  {
     id: 'private-jwk',
     title: 'Private key as a JSON Web Key (JWK)',
     severity: 'critical',
     priority: 10,
-    keywords: ['d"', "d'", 'd:', 'd :', 'd\\'],
+    keywords: ['d"', "d'", 'd:', 'd ', 'd\t', 'd\\', 'd%2', 'd%3', 'd&'],
     regex: new RegExp(
-      `(?:(?<![A-Za-z0-9_$.-])|${AFTER_ESCAPE})d${QUOTE}?\\s*:\\s*${QUOTE}?([A-Za-z0-9_-]{43,1400})(?![A-Za-z0-9_-])`,
+      `(?:(?<![A-Za-z0-9_$.-])|${AFTER_ESCAPE})d${QUOTE}?\\s*${COLON}\\s*${QUOTE}?([A-Za-z0-9_-]{43,1400})(?![A-Za-z0-9_-])`,
       'dg'
     ),
     group: 1,
@@ -446,6 +472,7 @@ export const RULES = [
       /"private_key"\s*:\s*"(-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\n|\s)*[A-Za-z0-9+/=]{40,}[^"]*)/dg,
     group: 1,
     validate: validGcp,
+    verify: () => true, // judged in validate()
     revoke: [
       'Delete the key: IAM > Service Accounts > the account > Keys > Delete (gcloud iam service-accounts keys delete), then issue a new one only if it is still needed.',
       'Review Cloud Audit Logs for the service account since the key was committed.',
@@ -497,3 +524,30 @@ export const RULES = [
     ],
   },
 ];
+
+/** Forms of a key that are found in another way than the rule they belong to (`of`). */
+export const MORE_FORMS = [
+  {
+    of: 'private-key', // DER in base64, without a header
+    keywords: ['m'],
+    regex: ENCODED_KEY,
+    group: 0,
+    validate: (secret, ctx, _match, end) =>
+      encodedKey(secret, ctx, end) === 'key',
+    verify: () => true,
+  },
+];
+
+/** The rules that also look into base64 that encodes a text (a Kubernetes Secret). */
+export const KEY_RULES = new Set([
+  'private-key',
+  'private-jwk',
+  'age-secret-key',
+  'wireguard-key',
+]);
+
+/** Is `text`, all that a file holds, what `wg genkey` prints? The name tells it from a public key, which looks alike. */
+export const isWireguardFile = (text, path) =>
+  validWireguard(text) &&
+  verifyWireguard(text, null, 0, ['', '']) &&
+  !/pub[^/]*$/i.test(path);

@@ -24,8 +24,16 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { keyIn } from './key-bytes.mjs';
 import { KEY_START } from './key-text.mjs';
-import { lastKeyLine } from './private-key.mjs';
+import {
+  ENCODED_TEXT,
+  keyInText,
+  isUnread,
+  LONG_BASE64,
+  lastKeyLine,
+  lastWrappedLine,
+} from './private-key.mjs';
 import {
   existsSync,
   lstatSync,
@@ -40,7 +48,10 @@ import { promisify } from 'node:util';
 import { findingKey } from './findings.mjs';
 import {
   COMMON_REVOKE,
+  isWireguardFile,
+  KEY_RULES,
   lowerSeverity,
+  MORE_FORMS,
   RULES,
   placeholderReason,
 } from './secret-rules.mjs';
@@ -66,6 +77,8 @@ const MAX_HUNK_LINES = 2_000;
 // lines around a change that the history scan reads as well: a key whose header did not change is found by its new body
 const CONTEXT_LINES = 40;
 const MAX_LOCATIONS = 20;
+// the binary files of the history that are read to look for a key; past either limit the scan is incomplete
+const BLOB_LIMITS = { blobs: 100_000, bytes: 1024 * 1024 * 1024 };
 export const IGNORE_FILE = '.ceviora-credentials-ignore';
 const SKIP_DIRS = new Set([
   'node_modules',
@@ -86,13 +99,23 @@ const NEXT_LINE_IGNORE = /ceviora-credentials-ignore-next-line/;
 const FINGERPRINT = /^(?:[a-z0-9-]+:)?([0-9a-f]{64})$/;
 
 const RULES_BY_ID = new Map(RULES.map(rule => [rule.id, rule]));
+const LINE_RULES = [
+  ...RULES,
+  ...MORE_FORMS.map(({ of, ...form }) => ({
+    ...RULES_BY_ID.get(of),
+    extend: undefined,
+    inLine: undefined,
+    ...form,
+  })),
+];
+const TEXT_RULES = LINE_RULES.filter(rule => KEY_RULES.has(rule.id));
 
 // ---------------------------------------------------------------------------------------------------------------
 // Scanning lines
 
-function collectSpans(text, ctx, entropy, offset, spans) {
+function collectSpans(text, ctx, entropy, offset, spans, rules) {
   const lower = text.toLowerCase();
-  for (const rule of RULES) {
+  for (const rule of rules) {
     if (rule.optIn && !entropy) continue;
     if (rule.keywords.length > 0 && !rule.keywords.some(k => lower.includes(k)))
       continue;
@@ -132,9 +155,48 @@ function collectSpans(text, ctx, entropy, offset, spans) {
   }
 }
 
-function findSpans(line, ctx, entropy) {
+/** The keys in a text that stands in `line` as base64 (a Kubernetes Secret). One level: base64 in it is not read. */
+function collectEncoded(line, ctx, spans) {
+  const find = lines => {
+    const inner = [];
+    for (const [index, text] of lines.entries())
+      collectSpans(text, { ...ctx, lines, index }, false, 0, inner, TEXT_RULES);
+    return inner.find(s => !s.unverified) ?? inner[0] ?? null;
+  };
+  for (const match of line.matchAll(ENCODED_TEXT)) {
+    const end = match.index + match[0].length;
+    const key = keyInText(match[0], ctx, end, find);
+    if (key === null) continue;
+    const { rule, unverified } = key;
+    const at = { start: match.index, end };
+    spans.push({ rule, ...at, loose: false, unverified });
+  }
+}
+/** Does `line` have base64 that is long enough for a key? */
+const hasEncoded = line => line.length >= 46 && LONG_BASE64.test(line);
+
+/** Is line `index` all that the file holds? */
+const isWholeFile = ({ lines, index, firstLine }) =>
+  firstLine === 1 &&
+  lines.length <= 3 &&
+  lines.every((line, i) => i === index || line.trim() === '');
+
+/** The secrets of a line: spans in its order, none overlaps another. */
+export function findSpans(line, ctx, entropy) {
   const spans = [];
-  if (line.length <= WINDOW_CHARS) collectSpans(line, ctx, entropy, 0, spans);
+  const encoded = hasEncoded(line);
+  const rules = encoded ? LINE_RULES : RULES;
+  if (encoded) collectEncoded(line, ctx, spans);
+  if (isWholeFile(ctx) && isWireguardFile(line.trim(), ctx.path))
+    spans.push({
+      rule: RULES_BY_ID.get('wireguard-key'),
+      start: 0,
+      end: line.length,
+      loose: false,
+      unverified: true,
+    });
+  if (line.length <= WINDOW_CHARS)
+    collectSpans(line, ctx, entropy, 0, spans, rules);
   else {
     // overlapping windows: a secret shorter than the overlap is whole in at least one of them
     for (let start = 0; ; start += WINDOW_CHARS - WINDOW_OVERLAP) {
@@ -143,35 +205,63 @@ function findSpans(line, ctx, entropy) {
         ctx,
         entropy,
         start,
-        spans
+        spans,
+        rules
       );
       if (start + WINDOW_CHARS >= line.length) break;
     }
   }
+  return placeSpans(spans);
+}
+
+/** `spans` in the order of the line, without those that lose against another one that they overlap. */
+function placeSpans(spans) {
   // overlapping matches: the higher priority wins (a GCP key is also a private key; a token is also high-entropy)
   spans.sort(
     (a, b) =>
       b.rule.priority - a.rule.priority || a.start - b.start || a.end - b.end
   );
+  // A header whose body is not in its line, or not in sight, says nothing about the rest of the line. It comes last, and
+  // with another secret behind it, it ends where that one begins. A key that is known comes before one that is not.
+  const loose = spans.filter(s => s.loose);
+  const headers = loose
+    .map(s => ({ start: s.start, end: s.header }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
   const kept = []; // in the order of the line, none overlaps another
   const place = span => {
-    let low = 0;
-    let high = kept.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (kept[middle].end <= span.start) low = middle + 1;
-      else high = middle;
-    }
-    const free = low === kept.length || span.end <= kept[low].start;
-    if (free) kept.splice(low, 0, span);
+    const at = firstBehind(kept, span.start);
+    const free = at === kept.length || span.end <= kept[at].start;
+    if (free) kept.splice(at, 0, span);
     return free;
   };
-  // A header whose body is not in its line, or not in sight, says nothing about the rest of the line. It comes last, and
-  // with another secret behind it, it is the header alone.
-  for (const span of spans) if (!span.loose) place(span);
-  for (const span of spans)
-    if (span.loose && !place(span)) place({ ...span, end: span.header });
+  for (const span of spans) {
+    if (span.loose) continue;
+    // the header itself, in base64, looks random as well: it is a key, not a string of high entropy
+    const header = span.rule.optIn && headers[firstBehind(headers, span.start)];
+    if (header && header.start < span.end) continue;
+    place(span);
+  }
+  // from the last one to the first, so that each ends where the next one begins
+  loose.sort((a, b) => b.start - a.start || b.header - a.header);
+  for (const unverified of [false, true])
+    for (const span of loose) {
+      if (span.unverified !== unverified || place(span)) continue;
+      const next = kept[firstBehind(kept, span.start)];
+      if (next.start >= span.header) place({ ...span, end: next.start });
+    }
   return kept;
+}
+
+/** The first of `spans` (in order, none overlaps another) that ends behind `position`. */
+function firstBehind(spans, position) {
+  let low = 0;
+  let high = spans.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (spans[middle].end <= position) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 /** `line` with the spans replaced by `replace(span)`; also where each replacement ends in the result. */
@@ -196,8 +286,10 @@ function normalizeLine(line, spans) {
 
 /** Does a key start in the context line `index` and have a new line below it? */
 function startsNewKey(lines, index, isNew) {
-  if (lines[index].search(KEY_START) === -1) return false;
-  const last = lastKeyLine(lines, index);
+  const last =
+    lines[index].search(KEY_START) === -1
+      ? lastWrappedLine(lines, index)
+      : lastKeyLine(lines, index);
   for (let i = index + 1; i <= last; i++) if (isNew(i)) return true;
   return false;
 }
@@ -216,13 +308,15 @@ export function scanLines(
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.length < 8) continue;
+    const ctx = { lines, index: i, path, firstLine };
     if (
       INLINE_IGNORE.test(line) ||
       (i > 0 && NEXT_LINE_IGNORE.test(lines[i - 1]))
-    )
+    ) {
       continue;
+    }
     if (!isNew(i) && !startsNewKey(lines, i, isNew)) continue;
-    const spans = findSpans(line, { lines, index: i, path }, entropy).filter(
+    const spans = findSpans(line, ctx, entropy).filter(
       span => isNew(i) || span.rule.id === 'private-key'
     );
     if (spans.length === 0) continue;
@@ -255,6 +349,24 @@ export function scanLines(
     }
   }
   return findings;
+}
+
+/**
+ * The finding for a file that is a key itself (DER, OpenPGP) or a key store: `kind` is what keyIn() says. It has no
+ * lines, so the fingerprint is made from the path and the kind, and the line is always 1.
+ */
+function binaryFinding(kind, path) {
+  const ruleId = kind === 'store' ? 'private-key-store' : 'private-key';
+  return {
+    ruleId,
+    severity: RULES_BY_ID.get(ruleId).severity,
+    unverified: false,
+    path,
+    line: 1,
+    fingerprint: createHash('sha256')
+      .update(JSON.stringify([ruleId, path, { binary: kind }, false]))
+      .digest('hex'),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -397,13 +509,14 @@ const GIT_FIXED = [
   'diff.suppressBlankEmpty=false', // the lines of the history are counted
 ];
 
-function git(root, args) {
+function git(root, args, encoding = 'utf8') {
   return execFileAsync(
     'git',
     [...GIT_FIXED.slice(0, 1), '-C', root, ...GIT_FIXED.slice(1), ...args],
     {
       maxBuffer: 512 * 1024 * 1024,
       env: gitEnv(),
+      encoding,
     }
   );
 }
@@ -416,13 +529,45 @@ function firstLine(text) {
   );
 }
 
-function walk(root, dir = '', out = []) {
-  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
-    const rel = dir === '' ? entry.name : `${dir}/${entry.name}`;
+/**
+ * A file as its path or, when that is not its name, as `{ path, name }`: `name` has the bytes, to open it, and `path` is
+ * for people, the rules and the fingerprint. A name that is not UTF-8 is shown as `%FF.pem`, one with `\\` with `/`.
+ */
+function fileOf(name) {
+  const path = normalize(shownName(name));
+  return name.equals(Buffer.from(path)) ? path : { path, name };
+}
+/** The text of a name. The bytes that are not ASCII are shown as %XX when they are not UTF-8. */
+function shownName(name) {
+  const text = name.toString('utf8');
+  return Buffer.from(text).equals(name)
+    ? text
+    : name
+        .toString('latin1')
+        .replace(
+          /[\x80-\xff]/g,
+          c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+        );
+}
+const inside = (dir, name) =>
+  dir === null ? name : Buffer.concat([dir, Buffer.from('/'), name]);
+
+function walk(root, dir = null, out = []) {
+  const entries = readdirSync(
+    inside(Buffer.from(root), dir ?? Buffer.from('')),
+    {
+      withFileTypes: true,
+      encoding: 'buffer',
+    }
+  );
+  for (const entry of entries) {
+    const name = shownName(entry.name);
+    const rel = inside(dir, entry.name);
     if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) walk(root, rel, out);
-    } else if (entry.isFile() && !SKIP_BUNDLES.test(entry.name)) out.push(rel);
+      if (!SKIP_DIRS.has(name)) walk(root, rel, out);
+    } else if (entry.isFile() && !SKIP_BUNDLES.test(name))
+      out.push(fileOf(rel));
   }
   return out;
 }
@@ -446,12 +591,12 @@ export async function listFiles(root) {
   }
   if (inside !== 'true') return { mode: 'walk', files: walk(root) };
   try {
-    const { stdout } = await git(root, ['ls-files', '-z']);
+    const { stdout } = await git(root, ['ls-files', '-z'], 'latin1'); // each character is a byte
     const files = stdout
       .split('\0')
       .filter(Boolean)
-      .map(normalize)
-      .filter(path => !SKIP_BUNDLES.test(path));
+      .map(name => fileOf(Buffer.from(name, 'latin1')))
+      .filter(file => !SKIP_BUNDLES.test(file.path ?? file));
     return { mode: 'git', files };
   } catch (error) {
     throw new Error(
@@ -460,12 +605,21 @@ export async function listFiles(root) {
   }
 }
 
-function readTextFile(root, path, stats) {
+/** The text of a file with a UTF-16 byte order mark (PowerShell writes them), or null. */
+function utf16Text(buffer) {
+  const mark = buffer.length < 2 ? 0 : buffer.readUInt16BE(0);
+  if (mark !== 0xfffe && mark !== 0xfeff) return null;
+  const even = Buffer.from(buffer.subarray(2, buffer.length & ~1));
+  return (mark === 0xfeff ? even.swap16() : even).toString('utf16le');
+}
+
+/** What a file holds: `{ text }`, `{ kind }` when it is a key itself (see keyIn), or null when it is not read. */
+function readFile(root, path, name, stats) {
   if (BINARY_EXT.test(path)) {
     stats.skippedBinary++;
     return null;
   }
-  const full = join(root, path);
+  const full = name ? inside(Buffer.from(root), name) : join(root, path);
   let info;
   try {
     info = lstatSync(full);
@@ -480,11 +634,15 @@ function readTextFile(root, path, stats) {
   }
   try {
     const buffer = readFileSync(full);
-    if (buffer.subarray(0, 8000).includes(0)) {
+    const kind = keyIn(buffer);
+    if (kind !== null) return { kind };
+    const wide = utf16Text(buffer);
+    if (wide !== null) return { text: wide };
+    if (buffer.subarray(0, BINARY_PROBE_BYTES).includes(0)) {
       stats.skippedBinary++;
       return null;
     }
-    return buffer.toString('utf8');
+    return { text: buffer.toString('utf8') };
   } catch {
     stats.unreadable++;
     return null;
@@ -497,7 +655,11 @@ export function newStats() {
     skippedBinary: 0,
     skippedBinaryHistory: 0,
     skippedLarge: 0,
+    skippedLargeHistory: 0, // counted, but no reason for "incomplete": the history cannot be made smaller
+    unreadText: 0,
+    unreadPlaces: [],
     unreadable: 0,
+    unreadBlobs: 0,
     ignoredPaths: 0,
     history: false,
   };
@@ -505,7 +667,20 @@ export function newStats() {
 
 /** A scan that skipped something it should have read says nothing about the rest: it is incomplete. */
 export function isIncomplete(stats) {
-  return stats.unreadable > 0 || stats.skippedLarge > 0;
+  return (
+    stats.unreadable > 0 ||
+    stats.skippedLarge > 0 ||
+    stats.unreadBlobs > 0 ||
+    stats.unreadText > 0
+  );
+}
+
+/** Counts a text of which not all base64 was put together, and keeps where the first ones stand. */
+function noteUnread(stats, lines, path, commit) {
+  if (!isUnread(lines)) return;
+  stats.unreadText++;
+  const place = commit ? `${path} (commit ${commit.slice(0, 12)})` : path;
+  if (stats.unreadPlaces.length < MAX_LOCATIONS) stats.unreadPlaces.push(place);
 }
 
 export function scanTree(
@@ -515,15 +690,21 @@ export function scanTree(
   stats = newStats()
 ) {
   const findings = [];
-  for (const path of files) {
+  for (const file of files) {
+    const path = file.path ?? file;
     if (isIgnoredPath(path)) {
       stats.ignoredPaths++;
       continue;
     }
-    const text = readTextFile(root, path, stats);
-    if (text === null) continue;
+    const content = readFile(root, path, file.name, stats);
+    if (content === null) continue;
     stats.files++;
-    findings.push(...scanLines(text.split(/\r?\n/), { path, entropy }));
+    if (content.kind) findings.push(binaryFinding(content.kind, path));
+    else {
+      const lines = content.text.split(/\r?\n/);
+      findings.push(...scanLines(lines, { path, entropy }));
+      noteUnread(stats, lines, path);
+    }
   }
   return findings;
 }
@@ -561,9 +742,10 @@ const C_ESCAPES = {
 };
 
 /** A path as git prints it: plain, or in double quotes with C escapes (\t, \n, \", \\, \NNN octal bytes). */
-export function unquoteGitPath(text) {
+export const unquoteGitPath = text => gitPathBytes(text).toString('utf8');
+function gitPathBytes(text) {
   if (!(text.length >= 2 && text.startsWith('"') && text.endsWith('"')))
-    return text;
+    return Buffer.from(text);
   const input = Buffer.from(text.slice(1, -1));
   const bytes = [];
   for (let i = 0; i < input.length; i++) {
@@ -580,16 +762,15 @@ export function unquoteGitPath(text) {
       i += 1;
     } else bytes.push(input[i]);
   }
-  return Buffer.from(bytes).toString('utf8');
+  return Buffer.from(bytes);
 }
 
-/** The path of a `+++ b/<path>` header: unquoted, without git's trailing TAB (added after a path with spaces). */
+/** The path of a `+++ b/<path>` header (null: deleted), and `key`, its bytes: see rawEntry. */
 function diffPath(header) {
-  const raw = header.slice(4);
-  const text = raw.startsWith('"')
-    ? unquoteGitPath(raw)
-    : raw.replace(/\t.*$/, '');
-  return text === '/dev/null' ? null : text.replace(/^b\//, '');
+  const raw = header.slice(4).replace(/\t$/, ''); // git adds a TAB after a name with spaces
+  if (raw === '/dev/null') return { path: null, key: null };
+  const name = gitPathBytes(raw).subarray(2); // b/
+  return { path: shownName(name), key: name.toString('latin1') };
 }
 
 /**
@@ -622,52 +803,140 @@ async function assertCompleteHistory(root) {
     );
 }
 
+/** Starts git; `exited` gives its exit code. */
+function startGit(root, args, stdin = 'ignore') {
+  const child = spawn(
+    'git',
+    ['--no-replace-objects', '-C', root, ...GIT_FIXED.slice(1), ...args],
+    { stdio: [stdin, 'pipe', 'pipe'], env: gitEnv() }
+  );
+  const exited = new Promise((resolveExit, rejectExit) => {
+    child.on('error', rejectExit);
+    child.on('close', resolveExit);
+  });
+  exited.catch(() => {}); // the caller waits for it after the stream ended
+  let stderr = '';
+  child.stderr.on('data', chunk => {
+    if (stderr.length < 4096) stderr += chunk;
+  });
+  return { child, exited, firstError: () => firstLine(stderr) };
+}
+
+/** Runs `git cat-file <mode>` on the object ids and yields { id, size, body } for each; size is null for no blob. */
+async function* catFile(root, mode, ids) {
+  const { child, exited } = startGit(root, ['cat-file', mode], 'pipe');
+  child.stdin.on('error', () => {}); // git ended early: its exit code says so
+  child.stdin.end(ids.map(id => `${id}\n`).join(''));
+
+  const chunks = [];
+  let held = 0;
+  const source = child.stdout[Symbol.asyncIterator]();
+  const more = async () => {
+    const { value, done } = await source.next();
+    if (done) throw new Error('git cat-file ended early');
+    chunks.push(value);
+    held += value.length;
+  };
+  /** The next `size` bytes. */
+  const take = async size => {
+    while (held < size) await more();
+    const all = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
+    chunks.splice(0, chunks.length, all.subarray(size));
+    held -= size;
+    return all.subarray(0, size);
+  };
+  const lineLength = async () => {
+    for (;;) {
+      if (chunks.length > 1)
+        chunks.splice(0, chunks.length, Buffer.concat(chunks));
+      const at = held === 0 ? -1 : chunks[0].indexOf(10);
+      if (at !== -1) return at + 1;
+      await more();
+    }
+  };
+  for (const id of ids) {
+    const line = (await take(await lineLength())).toString('latin1');
+    const m = /^[0-9a-f]+ blob (\d+)\n$/.exec(line);
+    const size = m ? Number(m[1]) : null;
+    let body = null;
+    if (mode === '--batch' && m)
+      body = (await take(size + 1)).subarray(0, size); // a \n follows it
+    yield { id, size, body };
+  }
+  const code = await exited;
+  if (code !== 0) throw new Error(`git cat-file failed (exit ${code})`);
+}
+
+/** Reads the binary files of the history (`seen`: object id -> places) and reports those that are keys. */
+async function scanBlobs(root, seen, limits, stats, onFindings) {
+  const ids = [...seen.keys()];
+  if (ids.length === 0) return;
+  const wanted = [];
+  let bytes = 0;
+  for await (const { id, size } of catFile(root, '--batch-check', ids)) {
+    if (size === null) stats.unreadable++;
+    else if (size > MAX_FILE_BYTES) stats.skippedLargeHistory++;
+    else if (bytes + size > limits.bytes) stats.unreadBlobs++;
+    else {
+      bytes += size;
+      wanted.push(id);
+    }
+  }
+  if (wanted.length === 0) return;
+  for await (const { id, body } of catFile(root, '--batch', wanted)) {
+    const kind = body === null ? null : keyIn(body);
+    if (kind === null) continue;
+    for (const [path, commits] of seen.get(id))
+      for (const commit of commits)
+        onFindings([binaryFinding(kind, path)], commit);
+  }
+}
+
+/** `[id, key]` of a line of `git log --raw` (`key`: the bytes of the path, one character each), or null when what it names is no file (a link, a submodule, deleted). */
+function rawEntry(line) {
+  const m = /^:\d+ (100\d+) [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*\t(.+)$/.exec(line);
+  return m ? [m[2], gitPathBytes(m[3]).toString('latin1')] : null;
+}
+
 /**
  * Streams `git log -p --all` and scans the added lines hunk by hunk, with the lines around them as context: the output
- * is never held as a whole.
+ * is never held as a whole. A diff cuts a binary file at each byte 10, so those are read as a whole afterwards.
  * `onFindings(findings, commit)` is called for each hunk that has findings. `assertCompleteHistory` refuses a shallow or
  * partial clone.
  */
 export async function scanHistory(
   root,
-  { entropy = false, isIgnoredPath = () => false, stats = newStats() } = {},
+  {
+    entropy = false,
+    isIgnoredPath = () => false,
+    stats = newStats(),
+    limits = BLOB_LIMITS,
+  } = {},
   onFindings
 ) {
   await assertCompleteHistory(root);
-  const child = spawn(
-    'git',
-    [
-      '--no-replace-objects',
-      '-C',
-      root,
-      ...GIT_FIXED.slice(1),
-      'log',
-      '-p',
-      '--all',
-      `-U${CONTEXT_LINES}`,
-      '--no-ext-diff',
-      '--no-textconv',
-      '--no-color',
-      '--no-renames',
-      '--no-show-signature',
-      '--text',
-      '--diff-merges=first-parent',
-      '--src-prefix=a/',
-      '--dst-prefix=b/',
-      '--relative',
-      '--format=ceviora-commit:%H',
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'], env: gitEnv() }
-  );
-  let stderr = '';
-  child.stderr.on('data', chunk => {
-    if (stderr.length < 4096) stderr += chunk;
-  });
-  const exited = new Promise((resolveExit, rejectExit) => {
-    child.on('error', rejectExit);
-    child.on('close', code => resolveExit(code));
-  });
-  exited.catch(() => {}); // reported below, after the stream ended
+  const { child, exited, firstError } = startGit(root, [
+    '-c',
+    'core.quotepath=on', // so that two names that are not UTF-8 stay apart
+    'log',
+    '-p',
+    '--raw',
+    '--no-abbrev',
+    '--root', // the first commit too, whatever log.showRoot says
+    '--all',
+    `-U${CONTEXT_LINES}`,
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-color',
+    '--no-renames',
+    '--no-show-signature',
+    '--text',
+    '--diff-merges=first-parent',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
+    '--relative',
+    '--format=ceviora-commit:%H',
+  ]);
 
   let commit = null;
   let path = null;
@@ -677,6 +946,24 @@ export async function scanHistory(
   let hunkStart = 1;
   let reported = new Set(); // the lines of this hunk that a finding was made for before the cut
   let offset = 0;
+  let key = null; // the bytes of `path`: two names can look the same
+  let blobs = new Map(); // key -> object id, of the files that this commit wrote
+  const seen = new Map(); // object id -> the paths of the binary file -> commits
+  const remember = () => {
+    const id = blobs.get(key);
+    if (id === undefined) return;
+    blobs.delete(key); // once for each commit
+    if (!seen.has(id)) {
+      if (seen.size >= limits.blobs) {
+        stats.unreadBlobs++;
+        return;
+      }
+      seen.set(id, new Map());
+    }
+    const commits = seen.get(id).get(path) ?? [];
+    if (commits.length < MAX_LOCATIONS) commits.push(commit);
+    seen.get(id).set(path, commits);
+  };
   // `keep`: the hunk goes on. Its last lines stay, so that a key across the cut is seen whole: those before the cut
   // are context from now on, those behind it are still to be reported.
   const flush = (keep = 0) => {
@@ -690,6 +977,7 @@ export async function scanHistory(
         isNew: i => fresh[i],
       }).filter(f => f.line < hunkStart + cut && !reported.has(f.line));
       if (found.length > 0) onFindings(found, commit);
+      noteUnread(stats, hunk, path, commit);
     }
     reported = new Set(keep === 0 ? [] : found.map(f => f.line));
     const from = keep === 0 ? hunk.length : cut - CONTEXT_LINES;
@@ -704,14 +992,21 @@ export async function scanHistory(
       commit = line.slice('ceviora-commit:'.length);
       path = null;
       inHeader = false;
+      blobs = new Map();
+    } else if (line[0] === ':') {
+      const entry = rawEntry(line);
+      if (entry) blobs.set(entry[1], entry[0]);
     } else if (line.startsWith('diff --git ')) {
       flush();
       path = null;
       inHeader = true;
     } else if (inHeader && line.startsWith('+++ ')) {
       const target = diffPath(line);
+      key = target.key;
       path =
-        target === null || BINARY_EXT.test(target) ? null : normalize(target);
+        target.path === null || BINARY_EXT.test(target.path)
+          ? null
+          : normalize(target.path);
       if (path !== null && isIgnoredPath(path)) path = null;
       offset = 0;
     } else if (line.startsWith('@@')) {
@@ -728,6 +1023,7 @@ export async function scanHistory(
       const nul = added ? line.indexOf('\0') : -1;
       if (nul !== -1 && offset + nul < BINARY_PROBE_BYTES) {
         if (path !== null) {
+          remember();
           stats.skippedBinaryHistory++;
           path = null;
         }
@@ -735,6 +1031,9 @@ export async function scanHistory(
         fresh = [];
         continue;
       }
+      // a short key can be without a NUL: DER begins with "0", OpenPGP with a byte that is no UTF-8
+      if (added && offset === 0 && hunkStart === 1 && /^.[0\ufffd]/.test(line))
+        if (path !== null) remember();
       if (added) offset += line.length; // the added lines of this file so far, about its byte offset
       hunk.push(line.slice(1));
       fresh.push(added);
@@ -744,7 +1043,8 @@ export async function scanHistory(
   flush();
   const code = await exited;
   if (code !== 0)
-    throw new Error(`git log failed (exit ${code}): ${firstLine(stderr)}`);
+    throw new Error(`git log failed (exit ${code}): ${firstError()}`);
+  await scanBlobs(root, seen, limits, stats, onFindings);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1047,6 +1347,35 @@ export function parseArgs(argv) {
   return options;
 }
 
+const summaryOf = (stats, { mode, history, suppressed }) =>
+  `Scanned ${stats.files} files (${mode === 'git' ? 'tracked' : 'directory walk'}${history ? ' + history' : ''}); ` +
+  `skipped ${stats.skippedBinary + stats.skippedBinaryHistory} binary, ${stats.skippedLarge + stats.skippedLargeHistory} over ${MAX_FILE_BYTES / 1024} KiB, ${stats.ignoredPaths} by ${IGNORE_FILE}; ` +
+  `${suppressed} known fingerprints suppressed.`;
+
+/** Where the texts are of which not all was read: the first ones. The names of files come from the repository. */
+function unreadLines({ unreadPlaces, unreadText }) {
+  const lines = unreadPlaces.map(place => `  not read: ${logLine(place)}\n`);
+  const more = unreadText - unreadPlaces.length;
+  return lines.join('') + (more > 0 ? `  ... and ${more} more\n` : '');
+}
+
+/** What an incomplete scan did not read. */
+function unreadOf(stats) {
+  const parts = [
+    `${stats.unreadable} unreadable`,
+    `${stats.skippedLarge} over the size limit`,
+  ];
+  if (stats.unreadBlobs > 0)
+    parts.push(
+      `${stats.unreadBlobs} binary files of the history not read (${IGNORE_FILE} leaves paths out)`
+    );
+  if (stats.unreadText > 0)
+    parts.push(
+      `${stats.unreadText} files with too much base64 to put together (--show-details names them, ${IGNORE_FILE} leaves paths out)`
+    );
+  return parts.join(', ');
+}
+
 export async function runCli(argv, io = {}) {
   const stdout = io.stdout ?? (text => process.stdout.write(text));
   const stderr = io.stderr ?? (text => process.stderr.write(text));
@@ -1109,13 +1438,14 @@ export async function runCli(argv, io = {}) {
         `ceviora-credentials: ${stats.ignoredPaths} files and ${ignored} fingerprints are suppressed by ${entries} entries of ${IGNORE_FILE}; review it\n`
       );
     const incomplete = isIncomplete(stats);
-    const summary =
-      `Scanned ${stats.files} files (${mode === 'git' ? 'tracked' : 'directory walk'}${options.history ? ' + history' : ''}); ` +
-      `skipped ${stats.skippedBinary + stats.skippedBinaryHistory} binary, ${stats.skippedLarge} over ${MAX_FILE_BYTES / 1024} KiB, ${stats.ignoredPaths} by ${IGNORE_FILE}; ` +
-      `${ignored + baselined} known fingerprints suppressed.`;
+    const summary = summaryOf(stats, {
+      mode,
+      history: options.history,
+      suppressed: ignored + baselined,
+    });
     if (incomplete)
       stderr(
-        `ceviora-credentials: the scan is incomplete (${stats.unreadable} unreadable, ${stats.skippedLarge} over the size limit)${options.format === 'json' ? '; no json is written' : ''}\n`
+        `ceviora-credentials: the scan is incomplete (${unreadOf(stats)})${options.format === 'json' ? '; no json is written' : ''}\n${options.showDetails ? unreadLines(stats) : ''}`
       );
     const report =
       options.format === 'json'

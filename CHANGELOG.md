@@ -4,9 +4,40 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.4]
+
 ### Security
 
-- The server uses `ws` 8.23.4, which fixes four denial-of-service advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). If you run a server, update it. The CLI does not use `ws`.
+- The server uses `ws` 8.23.4, which fixes four denial-of-service advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). The source of the tag `cli-v0.2.3` has the fix already: if you run an older server, update it. The CLI does not use `ws`.
+
+### Added
+
+- `ceviora-credentials --history` reads the binary files of the history. A repository with more than 100,000 of them, or 1 GiB, ends with exit code 2: leave paths out with `.ceviora-credentials-ignore`.
+- The rule `private-key-store`. A check that passed before can fail because of a key store that is only for tests: put its path in `.ceviora-credentials-ignore`.
+
+### Changed
+
+- The card of `ceviora-replay` says `updated on GitHub <time>` and `NOT updated since <time>` where it said `rotated` and `NOT rotated since`, and adds that the old values were not checked. A script that looks for the old words has to change; the fields of the JSON keep their names.
+- In the card, `environments` of a job has `${{ ... }}` instead of `dynamic` when the workflow computes the name.
+- The card says which abilities of the malicious code the definition only assumes as a precaution, and lists a job with `id-token: write` as a question for the cloud account, apart from the permissions of `GITHUB_TOKEN`.
+
+- A file with more base64 than can be put together ends the scan with exit code 2 (0 before): `--show-details` names it, and `.ceviora-credentials-ignore` leaves it out.
+
+### Fixed
+
+- `ceviora-credentials` missed these private keys. 0.2.3 and earlier are affected: run it again with `--history` if you rely on it.
+  - Base64 without a `BEGIN` line, as in `JWT_PRIVATE_KEY=MII...`, and the base64 of a JSON Web Key, a WireGuard configuration, an age key or a settings file with a key in it when it is one string. Wrapped into lines, such a text is still not read as a whole: decode it and scan the result.
+  - Binary files: DER, OpenPGP, and key stores (PKCS#12, JKS, JCEKS), in the working tree and in the history (there up to 1 MiB each). UTF-16 text with a byte order mark in the working tree.
+  - A key with a header, written line by line with `echo` or in a URL; one in the older PEM format with a passphrase (`Proc-Type`), as an array on one line; a JSON Web Key in a URL or in HTML; and one of a format without lengths that by chance holds a word like "fake". A key that stands on one line of HTML, with only `<br>` between its parts, is still missed.
+  - The output of `wg genkey` in a file of its own (reported as unverified).
+- Another secret on the line of a private key whose end is not in sight is reported as well.
+- The fingerprint changes for a private key without an end in sight that has another secret behind it on its line. If such a line is in your baseline or in `.ceviora-credentials-ignore`, it is reported once more.
+- The first commit is read by `--history` also when `log.showRoot` is off.
+- `ceviora-replay card --inventory` could say `rotated` for a secret whose update it could not check. 0.2.3 and earlier are affected. It happened when a copy of the same name had no `updated_at`, when the inventory had no list for an environment that an affected job used or the workflow computed its name, for a secret that could have been read when only its copy for Dependabot was old, and, in a repository of an organization, for a secret that runs of Dependabot and other runs both used when the `dependabot` list did not have it. It says `updated_at unknown` and names the place. The command then ends with exit code 3 (a check by hand is needed) instead of 0. If you relied on `rotated`, the old value may still be in use: make the card again with the lists of all environments and of the organization, and with the Dependabot secrets of the organization.
+- A secret that is in none of the lists of a full inventory is shown as deleted or never set. Before, its update was shown as unknown. A Dependabot secret of a repository of an organization stays unknown, and the command then ends with exit code 3 (0 before): the card cannot tell whether the organization has it.
+- The upper bound has the secrets of the environments of all affected jobs, also of those that refer to no secret.
+- An environment with a name that YAML reads as a number (`2024`) or that is called `dynamic` was taken for one whose name the workflow computes.
+- `ceviora-credentials` left out files of the working tree whose name is not UTF-8 (Shift_JIS, for example) without saying so, and in a git repository also those with `\` in the name. 0.2.3 and earlier are affected. Such a file is read, and a name that is not UTF-8 is shown as `%83%81.txt`. The fingerprint of a finding that `--history` made in a file with a name that is not UTF-8 changes, and so does that of a finding in a file with `\` in its name outside a git repository: it is reported once more.
 
 ## [0.2.3]
 

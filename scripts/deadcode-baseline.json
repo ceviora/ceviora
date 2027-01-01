@@ -231,7 +231,6 @@
     "exports\tcli/lib/secret-scan.mjs\tEXIT_UNCHECKED",
     "exports\tcli/lib/secret-scan.mjs\tMAX_FILE_BYTES",
     "exports\tcli/lib/secret-scan.mjs\tcountByRule",
-    "exports\tcli/lib/secret-scan.mjs\tisIncomplete",
     "exports\tcli/lib/secret-scan.mjs\tlistFiles",
     "exports\tcli/lib/secret-scan.mjs\tscanTree",
     "exports\tcli/lib/secret-scan.mjs\tsuppress",

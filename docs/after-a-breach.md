@@ -45,10 +45,10 @@ Revoke, in this order (nothing is revoked automatically):
   3. Take tensorlake 0.5.143 or 0.5.145, the versions the advisory names, and rebuild the lockfile and the CI cache.
 
 Check that it is done:
-  - secret AWS_ACCESS_KEY_ID (certain): rotated 2026-10-09T08:00:00.000Z
-  - secret AWS_SECRET_ACCESS_KEY (certain): rotated 2026-10-09T08:00:00.000Z
-  - secret NPM_TOKEN (certain): NOT rotated since 2026-05-02T08:00:00.000Z
-  - secret DOCS_TOKEN (possible): NOT rotated since 2026-05-02T08:00:00.000Z
+  - secret AWS_ACCESS_KEY_ID (certain): updated on GitHub 2026-10-09T08:00:00.000Z
+  - secret AWS_SECRET_ACCESS_KEY (certain): updated on GitHub 2026-10-09T08:00:00.000Z
+  - secret NPM_TOKEN (certain): NOT updated since 2026-05-02T08:00:00.000Z
+  - secret DOCS_TOKEN (possible): NOT updated since 2026-05-02T08:00:00.000Z
 ```
 
 What to know before you rely on it:
@@ -56,7 +56,7 @@ What to know before you rely on it:
 - It covers GitHub Actions only, and for packages the npm lockfiles only (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`).
 - 49 incident definitions are included ([`cli/incidents`](../cli/incidents)): 48 for compromises of 2026, and one for tj-actions/changed-files of March 2025. They are not every incident of that time. For 24 of them the list of versions may not be complete: a card made with one is always incomplete (exit 2), and "0 affected" does not mean that you were not. Each definition is reference information, with its sources and what could not be verified. For some packages no statement of the owner was found; the list then rests on OSV and the npm registry, and the definition says so. A definition describes an attack on the packages, not a fault of their owners. If one is wrong, [open an issue](https://github.com/ceviora/ceviora/issues). For another incident you write the definition from the template.
 - It lists GitHub secrets only, not credentials a job got another way (OIDC, the disk of a self-hosted runner, an external vault).
-- "Rotated" means that the secret was updated in GitHub, not that the old value was revoked.
+- "Updated on GitHub" means that the secret was updated there, not that the old value was revoked. Confirm that at the service that issued it.
 - It cannot see what a JavaScript or Docker action has inside it.
 - It uses your token on your machine, sends nothing to a Ceviora server, and revokes nothing.
 

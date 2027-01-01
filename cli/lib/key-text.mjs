@@ -21,18 +21,21 @@ const BASE64_START = `(?:(?<![A-Za-z0-9+/])|(?<=^\\+)|${AFTER_ESCAPE})(?:${BASE6
 
 export const KEY_WORDS = [
   'private key',
+  'private%20key',
+  'private+key',
   'putty-user-key-file-',
   ...BASE64_STARTS.map(start => start.toLowerCase()),
 ];
+const SP = '(?: |%20|\\+)'; // also in a URL
 /** The header of a key, the first line of a .ppk file, or base64 that begins like one of them. */
 export const KEY_START = new RegExp(
-  '-----BEGIN (?:[A-Z0-9.]+ )*PRIVATE KEY(?: BLOCK)?-----|' +
+  `-----BEGIN${SP}(?:[A-Z0-9.]+${SP})*PRIVATE${SP}KEY(?:${SP}BLOCK)?-----|` +
     '---- BEGIN SSH2 (?:[A-Z]+ )*PRIVATE KEY ----|' +
     'PuTTY-User-Key-File-\\d: ?[a-z][a-z0-9@.-]+|' +
     `${BASE64_START}[A-Za-z0-9+/]{20,}={0,2}`,
   'dg'
 );
-export const CLOSE = /-{4,5} ?END [A-Z0-9 .]*-{4,5}/;
+export const CLOSE = /-{4,5} ?END(?: |%20|\+)[A-Z0-9 .%+]*-{4,5}/;
 export const PUTTY_CLOSE = /Private-MAC: ?[0-9a-fA-F]+/;
 
 export const isBase64 = text =>
@@ -44,21 +47,25 @@ export const MAX_ARMOR_LINES = 24; // blank lines and headers (Proc-Type, Commen
 
 // `\\n` and deeper: a key in JSON that is itself a string in JSON. Every search for a run of `\` begins at its first one:
 // from each of them, a long run would take the square of its length.
-const BREAK = /(?<!\\)\\+[nrt]|[\r\n]/;
+// Between two strings of an array (`", "`) or of a sum (`" + "`) as well: a key split into its lines.
+const BREAK =
+  /(?<!\\)\\+[nrt]|[\r\n]|(?<!\\)\\*["'`]\s{0,20}[,+]\s{0,20}\\*["'`]/;
 export const PEM_LEAD = /^(?:\\+[nrt]|[\s"'`+,;()[\]])*/;
 export const PEM_BODY = /^(?:\\+[nrt]|[\s"'`+,;()[\]])*([A-Za-z0-9+/=]{32,})/;
 export const DOTS = /^(?:\.{3}|\u2026)/;
 export const ARMOR = /^[A-Za-z][A-Za-z0-9-]*:/;
 // where the text of a key stops at the latest: its end, or the start of the next one
 export const STOP = new RegExp(
-  `-{4,5} ?(?:END|BEGIN) |PuTTY-User-Key-File-|${BASE64_START}`
+  `-{4,5} ?(?:END|BEGIN)(?: |%20|\\+)|PuTTY-User-Key-File-|${BASE64_START}`
 );
 // ---------------------------------------------------------------------------------------------------------------
 // Taking the wrapping off
 
 const MARK = /^\s*(?:#|\/\/|\*|>)(?:\s+|$)/; // of a comment, or of a quoted mail
 
-/** `text` with "/", "+", "=" and line breaks as they are: PHP, .NET and XML write them as \/, \u002B, \u000A and &#10;. */
+const PERCENT = /%(0[ad]|2[0bf]|3[ad])/gi; // what a key and its header lines have to escape in a URL
+
+/** `text` with "/", "+", "=" and line breaks as they are: PHP, .NET, XML and URLs write them as \/, \u002B, &#10; and %0A. */
 export function unescape(text) {
   if (text.includes('\\'))
     text = text
@@ -66,10 +73,30 @@ export function unescape(text) {
       .replace(/(?<!\\)\\+u00(2b|2f|3d|0a|0d|22|27)/gi, (_, hex) =>
         String.fromCharCode(parseInt(hex, 16))
       );
-  return text.includes('&#')
-    ? text.replace(/&#(?:x0{0,4}[ad]|1[03]);/gi, '\n')
+  if (text.includes('&#'))
+    text = text.replace(/&#(?:x0{0,4}[ad]|1[03]);/gi, '\n');
+  return text.includes('%')
+    ? text.replace(PERCENT, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     : text;
 }
+
+/** The command in front of a line that a script writes. */
+export const ECHO = /^\s*(?:echo|printf|print|puts)\s+(?:-\w+\s+)?(?=["'])/;
+/** A line of a script that writes the key (`echo "..." >> file`) or of a patch (`patch`), without that. */
+function unwrap(line, patch) {
+  if (patch && line[0] === '+') line = line.slice(1);
+  const echo = ECHO.exec(line);
+  return echo ? withoutRedirect(line.slice(echo[0].length)) : line;
+}
+/** `text` without `> file`, `>> file` or `| command` behind its last quote. */
+function withoutRedirect(text) {
+  const quote = Math.max(text.lastIndexOf('"'), text.lastIndexOf("'"));
+  return quote !== -1 && /^\s*[>|)]/.test(text.slice(quote + 1))
+    ? text.slice(0, quote + 1)
+    : text;
+}
+/** Does line `index` hold what a patch adds? Then so do the lines of the key below it. */
+const inPatch = (lines, index) => /^\+(?!\+)\s*[^\s"'`+]/.test(lines[index]);
 
 /** `text` without the end of a string literal: a quote and what follows it, `,`, `;`, `\` and spaces. */
 function trimTail(text) {
@@ -101,18 +128,23 @@ function cutAtStop(text) {
   return stop ? text.slice(0, stop.index) : text;
 }
 
-/** The lines from `at` in line `index` on, also those written as \n in one line, without quotes, `+` and comment marks. */
-export function* pieces(lines, index, at) {
-  let left = MAX_BLOCK_CHARS;
+/** The lines from `at` in line `index` on, also those written as \n in one line, without quotes, `+` and comment marks.
+ * With `most`, that many characters of line `index` at the most, and no other line when there are more. */
+export function* pieces(lines, index, at, most = MAX_BLOCK_CHARS) {
+  let left = Math.min(most, MAX_BLOCK_CHARS);
+  const isCut = lines[index].length - at > left;
   const last = Math.min(lines.length, index + MAX_BLOCK_LINES);
+  const patch = inPatch(lines, index);
   for (let i = index; i < last && left > 0; i++) {
-    const text = lines[i].slice(
-      i === index ? at : 0,
-      (i === index ? at : 0) + left
-    );
-    left -= text.length + 1;
+    const text =
+      i === index
+        ? lines[i].slice(at, at + left)
+        : unwrap(lines[i].slice(0, left), patch);
+    left = (i === index ? MAX_BLOCK_CHARS : left) - text.length - 1;
     const own = cutAtStop(text);
-    for (const piece of unescape(own).split(BREAK))
+    for (const piece of unescape(
+      i === index ? withoutRedirect(own) : own
+    ).split(BREAK))
       yield /^[\s"'`+,;()[\]\\]*$/.test(piece)
         ? '' // what is left of `\n' +`
         : trimTail(
@@ -121,7 +153,7 @@ export function* pieces(lines, index, at) {
               .trimStart()
               .replace(/^(?:[+,(]\s*)?["'`]\s*/, '')
           );
-    if (own.length < text.length) return;
+    if (own.length < text.length || (i === index && isCut)) return;
   }
 }
 
@@ -173,7 +205,7 @@ function skipArmor(rest) {
 
 /** A line below a header: `next` without comment marks and escapes, `text` also without quotes in front. */
 export const readLine = oncePerLine(whole => {
-  const line = whole.slice(0, MAX_BLOCK_CHARS).trim();
+  const line = unwrap(whole.slice(0, MAX_BLOCK_CHARS).trim(), false);
   const next = unescape(line.replace(MARK, '')).replace(/(?<!\\)\\+$/, '');
   const text = next.replace(PEM_LEAD, '');
   return {
@@ -191,7 +223,7 @@ export const readLine = oncePerLine(whole => {
  * and what stands behind the last `\` counts.
  */
 export const readOn = oncePerLine(whole => {
-  const text = unescape(whole.slice(0, MAX_BLOCK_CHARS))
+  const text = unescape(unwrap(whole.slice(0, MAX_BLOCK_CHARS), false))
     .replace(MARK, '')
     .replace(PEM_LEAD, '');
   return {
@@ -217,7 +249,7 @@ export function headerRest(line, end) {
   const whole = line.slice(end, end + MAX_BLOCK_CHARS);
   const own = cutAtStop(whole);
   const last = own.length === whole.length;
-  const text = unescape(own).replace(/(?<!\\)\\+$/, ''); // a string that goes on in the next line
+  const text = unescape(withoutRedirect(own)).replace(/(?<!\\)\\+$/, ''); // a string that goes on in the next line
   return {
     rest: skipArmor(text),
     blank: last && text.replace(PEM_LEAD, '') === '',

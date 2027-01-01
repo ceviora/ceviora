@@ -77,18 +77,26 @@ describe('the version in the guides', () => {
   const all = (docs: string[], pattern: RegExp) =>
     docs.flatMap(doc => [...read(doc).matchAll(pattern)].map(m => m[1]!));
 
-  it('is the last published one, with its integrity', () => {
+  // The README is a part of the package, and the integrity of a package is only known after it was published: where an
+  // integrity is written next to it, the last published version is named, and elsewhere the one of the package.
+  const own = JSON.parse(read('cli/package.json')).version as string;
+
+  it('is the last published one, with its integrity, or their own', () => {
     expect(integrity).toMatch(/^sha512-[A-Za-z0-9+/]{86}==$/);
     const hashes = all(guides, /^\s*CEVIORA_CLI_INTEGRITY: '([^']*)'/gm);
     expect(hashes).toEqual(Array(4).fill(integrity));
-    const versions = all(guides, /^\s*(?:CEVIORA_CLI_VERSION: '|V=)([\d.]+)/gm);
-    expect(versions).toEqual(Array(6).fill(version));
-    const named = all(
-      ['README.md', 'README.ja.md', ...guides],
-      /@ceviora\/cli@(\d[\w.-]*)/g
-    );
-    expect(named.length).toBeGreaterThanOrEqual(4);
-    expect(new Set(named)).toEqual(new Set([version]));
+    const pinned = all(guides, /^\s*CEVIORA_CLI_VERSION: '([\d.]+)/gm);
+    expect(pinned).toEqual(Array(4).fill(version));
+    expect(all(guides, /^\s*V=([\d.]+)/gm)).toEqual(Array(2).fill(own));
+    for (const [docs, expected] of [
+      [['README.md', 'README.ja.md'], version],
+      [guides, own],
+    ] as const)
+      for (const doc of docs) {
+        const named = all([doc], /@ceviora\/cli@(\d[\w.-]*)/g);
+        expect(named.length, doc).toBeGreaterThan(0);
+        expect(new Set(named), doc).toEqual(new Set([expected]));
+      }
   });
 
   it('is the one of cli/package.json once that is published', () => {

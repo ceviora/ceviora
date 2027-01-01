@@ -16,6 +16,7 @@ import {
   analyzeWorkflow,
   apiJobsFor,
   normalizeSecretName,
+  COMPUTED_ENVIRONMENT,
 } from './replay-workflow.mjs';
 import {
   DAY_MS,
@@ -31,6 +32,7 @@ import { logLine } from './unsafe-chars.mjs';
 
 export const CARD_SCHEMA = 'ceviora-incident-card/1';
 const GITHUB_TOKEN_NAME = 'GITHUB_TOKEN';
+const ID_TOKEN = 'id-token: write';
 const MAX_EVIDENCE = 20;
 /** Reasons that explain something about a run without asking the reader to judge it by hand. */
 const INFO_REASONS = new Set(['dependabot-secrets']);
@@ -44,6 +46,15 @@ export const BUNDLE_NOTE =
   'Not visible to this tool: the dependencies inside a JavaScript or Docker action are not read (a permanent limit).';
 const PARTIAL_WARNING =
   'DEFINITION IS PARTIAL: "0 affected" does not mean you were not affected';
+/** What a job with `id-token: write` could get. There is no secret to rotate: it is another question than the list. */
+const CLOUD_ACCESS =
+  'it could ask for short-lived credentials with OIDC. They are not in the lists above. In the cloud account or registry that trusts it, look at what its role may do and at what was done with it from the start of the period on';
+/** What the variants of a definition mean, for the text. */
+const ABILITIES = {
+  readsRunnerMemory: 'reads the memory of the runner',
+  wiper: 'deletes files',
+  selfPropagating: 'publishes itself with the tokens it finds',
+};
 const ACTIVITY_ITEMS = [
   'Pushes and merges to every branch during the period: look for commits you did not make',
   'Releases, tags and deployments created during the period',
@@ -171,6 +182,7 @@ function newFinding() {
     reasons: new Set(),
     evidence: [],
     jobs: [],
+    environments: new Set(),
     permissions: [],
     unspecified: [],
     skippedJobs: 0,
@@ -410,6 +422,7 @@ function scopeJobs(run, entries, keys, ctx, f) {
     if (!e.permissionsSpecified)
       f.unspecified.push({ workflowPath: run.workflowPath, job: e.key });
     const names = [...e.secrets].filter(n => n !== GITHUB_TOKEN_NAME).sort();
+    e.environments.forEach(env => f.environments.add(env)); // for the upper bound, also of a job without secrets
     if (names.length === 0 && !e.dynamicSecrets) {
       f.noSecretJobs += 1;
       continue;
@@ -555,8 +568,8 @@ function classifyRuns(collection, ctx) {
       jobs: f.jobs,
     });
     out.lastMs = Math.max(out.lastMs, lastActivity(run, ctx));
+    f.environments.forEach(e => out.environments.add(e));
     for (const job of f.jobs) {
-      job.environments.forEach(e => out.environments.add(e));
       for (const name of job.secrets) {
         const seen = out.secrets.get(name) ?? {
           name,
@@ -564,7 +577,9 @@ function classifyRuns(collection, ctx) {
           firstSeen: run.createdAt,
           lastSeen: run.createdAt,
           stores: new Set(),
+          environments: new Set(),
         };
+        job.environments.forEach(e => seen.environments.add(e));
         seen.runIds.add(run.id);
         seen.lastSeen =
           run.createdAt > seen.lastSeen ? run.createdAt : seen.lastSeen;
@@ -655,6 +670,8 @@ function normalizeInventory(inventory) {
   for (const [name, value] of Object.entries(inventory.environments ?? {}))
     environments[name] = list(value);
   return {
+    // a key without a value (null, when the command that made the list failed) is no list
+    given: new Set(Object.keys(inventory).filter(k => inventory[k] != null)),
     repository: list(inventory.repository),
     organization: list(inventory.organization),
     dependabot: list(inventory.dependabot),
@@ -662,7 +679,58 @@ function normalizeInventory(inventory) {
   };
 }
 
+/** The names of environments are not case-sensitive on GitHub. */
+const sameEnvironment = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+/** The lists that `source` and the environments of the jobs ask for and that the inventory does not have. */
+function missingLists(inv, source, environments) {
+  const missing = [];
+  if (source !== 'actions' && !inv.given.has('dependabot'))
+    missing.push('Dependabot');
+  if (source === 'dependabot') return missing;
+  if (!inv.given.has('repository')) missing.push('repository');
+  for (const env of [...environments].sort()) {
+    // nothing tells which environment it was, nor whether the inventory has a list for it
+    if (env === COMPUTED_ENVIRONMENT)
+      missing.push('an environment whose name the workflow computes');
+    else if (!Object.keys(inv.environments).some(e => sameEnvironment(e, env)))
+      missing.push(`environment ${env}`);
+  }
+  return missing;
+}
+
 const sourceOf = stores => (stores.size > 1 ? 'both' : [...stores][0]);
+
+/** Did Dependabot start one of `runs`, the runs on the card? Those get its secrets, not the ones of Actions. */
+function isAnyByDependabot(collection, runs) {
+  const ids = new Set(runs.map(r => r.id));
+  return collection.runs.some(r => r.dependabot && ids.has(r.id));
+}
+
+/** The lists to look at for a secret of the upper bound: those of every kind of run that is on the card. */
+const possibleSource = classified =>
+  classified.byDependabot ? 'both' : 'actions';
+
+const ORGANIZATION_DEPENDABOT = 'Dependabot secrets of the organization';
+/**
+ * Can the organization have a Dependabot secret that the inventory does not show? GitHub lists those apart from the ones
+ * of the repository, and the inventory cannot say which of them "dependabot" holds. An empty "organization" list says
+ * that there is no organization to ask.
+ */
+const isDependabotOpen = (inv, source) =>
+  source !== 'actions' &&
+  !(inv.given.has('organization') && inv.organization.length === 0);
+
+/** What an inventory cannot tell about the organization, or null. */
+function noteOn(inv, isDependabot) {
+  if (!inv) return null;
+  if (!inv.given.has('organization'))
+    return 'The inventory has no "organization" list. In a repository of an organization, pass it: a secret of the same name there was not checked.';
+  if (!isDependabot) return null;
+  return isDependabotOpen(inv, 'both')
+    ? 'A run on this card was started by Dependabot. Join the Dependabot secrets of the organization to the "dependabot" list: the card cannot tell whether they are in it.'
+    : 'The "organization" list is empty: the card takes the repository for one of a personal account. In an organization, join its Dependabot secrets to the "dependabot" list: a name that is only there is shown as deleted.';
+}
 
 /** `certain` (the names the jobs used) and `possible` (the upper bound, from an inventory, for a variant that reads memory). */
 function computeScope(classified, incident, inv) {
@@ -688,50 +756,90 @@ function computeScope(classified, incident, inv) {
   else {
     const known = new Set(certain.map(s => s.name));
     const lists = [inv.repository, inv.organization];
-    if (certain.some(s => s.source !== 'actions')) lists.push(inv.dependabot);
+    const source = possibleSource(classified);
+    if (source === 'both') lists.push(inv.dependabot);
     for (const [env, list] of Object.entries(inv.environments))
       if (
-        classified.environments.has('dynamic') ||
-        classified.environments.has(env)
+        classified.environments.has(COMPUTED_ENVIRONMENT) ||
+        [...classified.environments].some(e => sameEnvironment(e, env))
       )
         lists.push(list);
     possible = [...new Set(lists.flat().map(s => s.name))]
       .filter(n => !known.has(n))
       .sort()
-      .map(name => ({ name, updatedAt: oldestUpdate(inv, name, 'both') }));
+      .map(name => {
+        const { updatedAt, undated } = lastUpdate(inv, name, source);
+        return { name, updatedAt: undated.length ? null : updatedAt };
+      });
+    const missing = missingLists(inv, source, classified.environments);
+    if (missing.length)
+      possibleNote = `the inventory has no list for ${missing.join(', ')}: secrets that are only there are missing here`;
   }
-  return { certain, possible, possibleNote };
+  const inventoryNote = noteOn(inv, classified.byDependabot);
+  return { certain, possible, possibleNote, inventoryNote };
 }
 
 // ---------------------------------------------------------------------------------------------- verification
 
-/** The oldest `updated_at` among the stores a name can live in (fail closed: the stalest copy decides). */
-function oldestUpdate(inv, name, source) {
-  const lists =
-    source === 'dependabot'
-      ? [inv.dependabot]
-      : source === 'actions'
-        ? [inv.repository, inv.organization, ...Object.values(inv.environments)]
-        : [
-            inv.dependabot,
-            inv.repository,
-            inv.organization,
-            ...Object.values(inv.environments),
-          ];
-  const times = lists
-    .flat()
-    .filter(s => s.name === name && s.updatedAt)
-    .map(s => Date.parse(s.updatedAt));
-  return times.length ? new Date(Math.min(...times)).toISOString() : null;
+/**
+ * The oldest `updated_at` among the stores a name can live in, because the stalest copy decides, and the places of the
+ * copies without a time (`undated`): each of those can be older still.
+ */
+function lastUpdate(inv, name, source) {
+  const stores = [];
+  if (source !== 'actions') stores.push(['Dependabot', inv.dependabot]);
+  if (source !== 'dependabot')
+    stores.push(
+      ['repository', inv.repository],
+      ['organization', inv.organization],
+      ...Object.entries(inv.environments).map(([env, list]) => [
+        `environment ${env}`,
+        list,
+      ])
+    );
+  const copies = stores.flatMap(([place, list]) =>
+    list.filter(s => s.name === name).map(s => ({ place, at: s.updatedAt }))
+  );
+  const times = copies.filter(c => c.at).map(c => Date.parse(c.at));
+  return {
+    copies: copies.length,
+    updatedAt: times.length ? new Date(Math.min(...times)).toISOString() : null,
+    undated: copies.filter(c => !c.at).map(c => c.place),
+  };
 }
 
 function buildVerification(classified, scope, incident, inv) {
-  const rotation = (name, source) => {
-    const updatedAt = inv ? oldestUpdate(inv, name, source) : null;
+  const rotation = (name, source, environments, isUsed = false) => {
+    if (!inv) return { updatedAt: null, rotatedAfterPeriod: null };
+    const { copies, updatedAt, undated } = lastUpdate(inv, name, source);
+    // one copy that is too old is enough to say "not rotated"; "rotated" takes the time of every copy
+    if (updatedAt !== null && Date.parse(updatedAt) <= classified.lastMs)
+      return { updatedAt, rotatedAfterPeriod: false };
+    const unknownIn = [
+      ...new Set([...undated, ...missingLists(inv, source, environments)]),
+    ];
+    // both kinds of run used it, and what Dependabot gave them is in no list: that can be a copy of the organization
+    if (
+      isUsed &&
+      source === 'both' &&
+      isDependabotOpen(inv, source) &&
+      !inv.dependabot.some(s => s.name === name)
+    )
+      unknownIn.push(ORGANIZATION_DEPENDABOT);
+    if (unknownIn.length)
+      return { updatedAt: null, rotatedAfterPeriod: null, unknownIn };
+    if (copies > 0) return { updatedAt, rotatedAfterPeriod: true };
+    // the name is in none of the lists: it is gone, unless a list of the organization can have it
+    const open = [
+      ...(source !== 'dependabot' && !inv.given.has('organization')
+        ? ['organization']
+        : []),
+      ...(isDependabotOpen(inv, source) ? [ORGANIZATION_DEPENDABOT] : []),
+    ];
     return {
-      updatedAt,
-      rotatedAfterPeriod:
-        updatedAt === null ? null : Date.parse(updatedAt) > classified.lastMs,
+      updatedAt: null,
+      rotatedAfterPeriod: null,
+      ...(open.length ? { unknownIn: open } : { absent: true }),
     };
   };
   const ordered = map =>
@@ -744,19 +852,35 @@ function buildVerification(classified, scope, incident, inv) {
       tier: 'certain',
       name: s.name,
       source: s.source,
-      ...rotation(s.name, s.source),
+      ...rotation(
+        s.name,
+        s.source,
+        classified.secrets.get(s.name).environments,
+        true
+      ),
     })),
-    ...(scope.possible ?? []).map(s => ({
-      type: 'secret',
-      tier: 'possible',
-      name: s.name,
-      source: 'actions',
-      ...rotation(s.name, 'actions'),
-    })),
+    ...(scope.possible ?? []).map(({ name }) => {
+      const source = possibleSource(classified);
+      return {
+        type: 'secret',
+        tier: 'possible',
+        name,
+        source,
+        ...rotation(name, source, classified.environments),
+      };
+    }),
     ...ordered(classified.permissions).map(p => ({
       type: 'token-permissions',
       ...p,
     })),
+    ...ordered(classified.permissions)
+      .filter(p => p.permissions.some(x => x === ID_TOKEN || x === 'write-all'))
+      .map(({ workflowPath, job, runs }) => ({
+        type: 'cloud-access',
+        workflowPath,
+        job,
+        runs,
+      })),
     ...ordered(classified.unspecified).map(p => ({
       type: 'token-permissions-default',
       ...p,
@@ -776,6 +900,21 @@ function buildVerification(classified, scope, incident, inv) {
   return items;
 }
 
+/**
+ * The variants that a definition sets to be careful, not because a source says so for this incident. The definition says
+ * it in `unverified`: "variants.<name> is true as a precaution", or that it is an assumption.
+ */
+const precautionsOf = incident =>
+  Object.keys(ABILITIES).filter(
+    name =>
+      incident.variants[name] &&
+      incident.unverified.some(
+        u =>
+          u.startsWith(`variants.${name}`) &&
+          /as a precaution|is an assumption/.test(u)
+      )
+  );
+
 // ---------------------------------------------------------------------------------------------- the card
 
 /**
@@ -788,6 +927,8 @@ export function buildCard({ collection, incident, now, inventory = null }) {
   const errors = checkCollection(collection, incident);
   const ctx = makeContext(collection, incident);
   const classified = classifyRuns(collection, ctx);
+  // also when its jobs refer to no secret: the upper bound is about what else the runner could hold
+  classified.byDependabot = isAnyByDependabot(collection, classified.runs);
   const inv = normalizeInventory(inventory);
   const scope = computeScope(classified, incident, inv);
   const verification = buildVerification(classified, scope, incident, inv);
@@ -795,9 +936,15 @@ export function buildCard({ collection, incident, now, inventory = null }) {
   const needsReview = runs.filter(r =>
     r.reasons.some(x => !INFO_REASONS.has(x))
   ).length;
+  // asked for with an inventory, and no answer: not the same as "nothing left to do"
+  const updateUnknown = inv
+    ? verification.filter(
+        v => v.type === 'secret' && v.rotatedAfterPeriod === null && !v.absent
+      ).length
+    : 0;
   const status = errors.length
     ? 'incomplete'
-    : needsReview
+    : needsReview || updateUnknown
       ? 'needs-review'
       : 'complete';
   return {
@@ -815,6 +962,7 @@ export function buildCard({ collection, incident, now, inventory = null }) {
       partial: incident.match.partial === true,
       period: incident.period,
       variants: incident.variants,
+      precautions: precautionsOf(incident),
       sources: incident.sources,
       advisories: incident.advisories,
       unverified: incident.unverified,
@@ -837,6 +985,7 @@ export function buildCard({ collection, incident, now, inventory = null }) {
       scope: {
         certain: scope.certain.length,
         possible: scope.possible === null ? null : scope.possible.length,
+        updateUnknown,
       },
       excluded: classified.excluded,
     },
@@ -872,6 +1021,9 @@ export function redactNames(card) {
             notRotatedOrUnknown: secrets.filter(
               v => v.rotatedAfterPeriod !== true
             ).length,
+            unknown: secrets.filter(v => v.unknownIn).length,
+            unknownIn: [...new Set(secrets.flatMap(v => v.unknownIn ?? []))],
+            absent: secrets.filter(v => v.absent).length,
           },
         ]
       : []),
@@ -884,6 +1036,67 @@ export function shouldHideNames({ visibility, env, showNames }) {
   if (showNames) return false;
   if (env.CI === 'true' || env.CI === '1') return true;
   return visibility !== 'private' && visibility !== 'internal'; // public, or not known: fail closed
+}
+
+/** What the card says about one secret of the check list. */
+function secretLine(v) {
+  const from = v.source === 'dependabot' ? ', Dependabot' : '';
+  const line = text => `  - secret ${v.name} (${v.tier}${from}): ${text}`;
+  if (v.absent)
+    return line(
+      v.source === 'dependabot'
+        ? 'no Dependabot secret of this name in the inventory (deleted, or never set)'
+        : 'in none of the lists of the inventory (deleted, or never set)'
+    );
+  if (v.rotatedAfterPeriod === null)
+    return line(
+      `updated_at unknown${v.unknownIn ? ` (${v.unknownIn.join(', ')}): check it there` : ''}`
+    );
+  return line(
+    `${v.rotatedAfterPeriod ? 'updated on GitHub' : 'NOT updated since'} ${v.updatedAt}`
+  );
+}
+
+/** The same for the counts that stand in for the names. */
+function secretCountLines(v) {
+  const absent = v.absent
+    ? ` (${v.absent} in none of the lists that their runs use: deleted, or never set)`
+    : '';
+  const lines = [
+    `  - ${v.certain + v.possible} secret(s): ${v.rotatedAfterPeriod} updated on GitHub after the incident, ${v.notRotatedOrUnknown} not or unknown${absent}`,
+  ];
+  if (v.unknown)
+    lines.push(
+      `    updated_at unknown for ${v.unknown} (${v.unknownIn.join(', ')}): --show-names on a trusted machine names them`
+    );
+  return lines;
+}
+
+/** The lines of one item of the check list. */
+function verificationLines(v) {
+  const where = `${v.workflowPath} / ${v.job} (${v.runs} run(s))`;
+  switch (v.type) {
+    case 'secret':
+      return [secretLine(v)];
+    case 'secrets':
+      return secretCountLines(v);
+    case 'cloud-access':
+      return [`  - ${where} had ${ID_TOKEN}: ${CLOUD_ACCESS}`];
+    case 'token-permissions': {
+      const permissions = v.permissions.filter(x => x !== ID_TOKEN); // see cloud-access
+      return permissions.length === 0
+        ? []
+        : [
+            `  - GITHUB_TOKEN had ${permissions.join(', ')} in ${where}: check what it could change`,
+          ];
+    }
+    case 'token-permissions-default':
+      return [
+        `  - GITHUB_TOKEN permissions are not set in ${where}: check the repository's default permissions (read-only or read and write)`,
+      ];
+    default:
+      return [`  - ${v.text}`];
+  }
 }
 
 export function renderText(card) {
@@ -905,7 +1118,26 @@ export function renderText(card) {
   if (card.status === 'needs-review')
     L.push(
       '',
-      'STATUS: NEEDS REVIEW. Some runs cannot be judged from the files; check them by hand.'
+      `STATUS: NEEDS REVIEW. ${[
+        card.metrics.runs.needsReview
+          ? 'Some runs cannot be judged from the files; check them by hand.'
+          : '',
+        card.metrics.scope.updateUnknown
+          ? `Whether ${card.metrics.scope.updateUnknown} secret(s) were updated is not known; see "updated_at unknown" below.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}`
+    );
+  const abilities = Object.keys(ABILITIES).filter(a => incident.variants[a]);
+  if (abilities.length)
+    L.push(
+      '',
+      'What the malicious code does, according to this definition:',
+      ...abilities.map(
+        a =>
+          `  - ${ABILITIES[a]}: ${incident.precautions.includes(a) ? 'assumed as a precaution, no source used for this definition says it' : 'taken from the sources of this definition (see the notes below)'}`
+      )
     );
   if (incident.unverified.length)
     L.push(
@@ -914,6 +1146,7 @@ export function renderText(card) {
       ...incident.unverified.map(u => `  - ${u}`)
     );
   for (const note of card.notes ?? []) L.push('', note);
+  if (card.scope.inventoryNote) L.push('', card.scope.inventoryNote);
   const m = card.metrics.runs;
   L.push(
     '',
@@ -939,7 +1172,7 @@ export function renderText(card) {
   L.push(
     card.scope.possible === null
       ? `Secrets in scope, could have been read (upper bound): not computed. ${card.scope.possibleNote}`
-      : `Secrets in scope, could have been read (upper bound): ${names(card.scope.possible)}`
+      : `Secrets in scope, could have been read (upper bound): ${names(card.scope.possible)}${card.scope.possibleNote ? ` (${card.scope.possibleNote})` : ''}`
   );
   L.push('', `Left out: ${JSON.stringify(card.excluded)}`);
   L.push('', 'Revoke, in this order (nothing is revoked automatically):');
@@ -947,24 +1180,15 @@ export function renderText(card) {
     L.push(`  ${i + 1}. ${s.text}${s.link ? ` ${s.link}` : ''}`)
   );
   L.push('', 'Check that it is done:');
+  const lastSecret = card.verification.findLast(
+    v => v.type === 'secret' || v.type === 'secrets'
+  );
   for (const v of card.verification) {
-    if (v.type === 'secret')
+    L.push(...verificationLines(v));
+    if (v === lastSecret)
       L.push(
-        `  - secret ${v.name} (${v.tier}${v.source === 'dependabot' ? ', Dependabot' : ''}): ${v.rotatedAfterPeriod === null ? 'updated_at unknown' : v.rotatedAfterPeriod ? `rotated ${v.updatedAt}` : `NOT rotated since ${v.updatedAt}`}`
+        '  - old values: NOT CHECKED. An update on GitHub does not revoke the old value. Confirm that at the service that issued it'
       );
-    else if (v.type === 'secrets')
-      L.push(
-        `  - ${v.certain + v.possible} secret(s): ${v.rotatedAfterPeriod} rotated after the incident, ${v.notRotatedOrUnknown} not or unknown`
-      );
-    else if (v.type === 'token-permissions')
-      L.push(
-        `  - GITHUB_TOKEN had ${v.permissions.join(', ')} in ${v.workflowPath} / ${v.job} (${v.runs} run(s)): check what it could change`
-      );
-    else if (v.type === 'token-permissions-default')
-      L.push(
-        `  - GITHUB_TOKEN permissions are not set in ${v.workflowPath} / ${v.job} (${v.runs} run(s)): check the repository's default permissions (read-only or read and write)`
-      );
-    else L.push(`  - ${v.text}`);
   }
   L.push(
     '',

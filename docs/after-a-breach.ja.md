@@ -51,10 +51,10 @@ Revoke, in this order (nothing is revoked automatically):
   3. Take tensorlake 0.5.143 or 0.5.145, the versions the advisory names, and rebuild the lockfile and the CI cache.
 
 Check that it is done:
-  - secret AWS_ACCESS_KEY_ID (certain): rotated 2026-10-09T08:00:00.000Z
-  - secret AWS_SECRET_ACCESS_KEY (certain): rotated 2026-10-09T08:00:00.000Z
-  - secret NPM_TOKEN (certain): NOT rotated since 2026-05-02T08:00:00.000Z
-  - secret DOCS_TOKEN (possible): NOT rotated since 2026-05-02T08:00:00.000Z
+  - secret AWS_ACCESS_KEY_ID (certain): updated on GitHub 2026-10-09T08:00:00.000Z
+  - secret AWS_SECRET_ACCESS_KEY (certain): updated on GitHub 2026-10-09T08:00:00.000Z
+  - secret NPM_TOKEN (certain): NOT updated since 2026-05-02T08:00:00.000Z
+  - secret DOCS_TOKEN (possible): NOT updated since 2026-05-02T08:00:00.000Z
 ```
 
 利用する前に次の制限を確認してください。
@@ -62,7 +62,7 @@ Check that it is done:
 - 対象は GitHub Actions だけです。パッケージの照合は npm の lockfile（`package-lock.json`・`pnpm-lock.yaml`・`yarn.lock`）に限ります。
 - 付属する事案の定義（[`cli/incidents`](../cli/incidents)）は 49 件です。2026 年の 48 件と、2025 年 3 月の tj-actions/changed-files を収録していますが、この期間の事案をすべて網羅しているわけではありません。うち 24 件はバージョンの一覧が完全ではない可能性があります。その定義で作成したカードは必ず未完了（終了コード 2）になり、該当が 0 件でも影響がなかったとは言えません。内容は参考情報であり、出典と検証できなかった項目も定義に記載しています。一部のパッケージは開発元の公表が見つからず、バージョンの一覧は OSV と npm registry の記録に基づいています（定義に明記）。定義はパッケージが受けた攻撃の記録であり、開発元の過失を示すものではありません。誤りがあれば [Issue](https://github.com/ceviora/ceviora/issues) でお知らせください。ほかの事案の定義はテンプレートから作成してください。
 - 一覧に載るのは GitHub のシークレットだけです。OIDC・self-hosted runner のディスク・外部の vault などほかの経路でジョブが取得した認証情報は含みません。
-- `rotated` は GitHub 上でシークレットが更新されたことを示します。古い値が失効済みかどうかは確認しません。
+- `updated on GitHub` は GitHub 上でシークレットが更新されたことを示します。古い値が失効済みであることは示さないため、発行元のサービスで確認してください。
 - JavaScript アクションと Docker アクションの内部は確認できません。
 - ローカルで自分のトークンを使って動作します。Ceviora のサーバーには何も送信せず、失効の操作も行いません。
 
