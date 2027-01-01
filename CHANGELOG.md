@@ -20,15 +20,14 @@ All notable changes to this project are documented in this file. The format is b
 - The card of `ceviora-replay` says `updated on GitHub <time>` and `NOT updated since <time>` where it said `rotated` and `NOT rotated since`, and adds that the old values were not checked. A script that looks for the old words has to change; the fields of the JSON keep their names.
 - In the card, `environments` of a job has `${{ ... }}` instead of `dynamic` when the workflow computes the name.
 - The card says which abilities of the malicious code the definition only assumes as a precaution, and lists a job with `id-token: write` as a question for the cloud account, apart from the permissions of `GITHUB_TOKEN`.
-
-- A file with more base64 than can be put together ends the scan with exit code 2 (0 before): `--show-details` names it, and `.ceviora-credentials-ignore` leaves it out.
+- `ceviora-credentials`: a file with more base64 than can be put together ends the scan with exit code 2 (0 before): `--show-details` names it, and `.ceviora-credentials-ignore` leaves it out.
 
 ### Fixed
 
 - `ceviora-credentials` missed these private keys. 0.2.3 and earlier are affected: run it again with `--history` if you rely on it.
   - Base64 without a `BEGIN` line, as in `JWT_PRIVATE_KEY=MII...`, and the base64 of a JSON Web Key, a WireGuard configuration, an age key or a settings file with a key in it when it is one string. Wrapped into lines, such a text is still not read as a whole: decode it and scan the result.
   - Binary files: DER, OpenPGP, and key stores (PKCS#12, JKS, JCEKS), in the working tree and in the history (there up to 1 MiB each). UTF-16 text with a byte order mark in the working tree.
-  - A key with a header, written line by line with `echo` or in a URL; one in the older PEM format with a passphrase (`Proc-Type`), as an array on one line; a JSON Web Key in a URL or in HTML; and one of a format without lengths that by chance holds a word like "fake". A key that stands on one line of HTML, with only `<br>` between its parts, is still missed.
+  - A key with a header, written with `echo "..."` (in quotes, one line each) or in a URL; one in the older PEM format with a passphrase (`Proc-Type`), as an array on one line; a JSON Web Key in a URL or in HTML; and one of a format without lengths that by chance holds a word like "fake". A key that stands on one line of HTML, with only `<br>` between its parts, is still missed, and so is one written with `echo` without quotes, or with all its `echo` commands on one line.
   - The output of `wg genkey` in a file of its own (reported as unverified).
 - Another secret on the line of a private key whose end is not in sight is reported as well.
 - The fingerprint changes for a private key without an end in sight that has another secret behind it on its line. If such a line is in your baseline or in `.ceviora-credentials-ignore`, it is reported once more.

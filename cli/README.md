@@ -141,7 +141,7 @@ ceviora-credentials [--path .] [--history] [--entropy] [--format text|json|sarif
 
 The default output gives counts and rule ids only; paths and lines need `--show-details` (never together with `--public`), except in a SARIF report, which always has them (it needs `--out`, and is refused with `--public`). Secret values, parts of them, their hashes and the lines they are on are never printed.
 
-Private keys are found in the forms that `ssh-keygen`, `openssl`, `gpg`, PuTTYgen, `age-keygen` and `wg genkey` write, and as a JSON Web Key, with or without a passphrase. They are found as files, also binary ones (`.der`, OpenPGP) and in key stores (`.p12`, `.jks`, `.jceks`), in strings of source code, JSON, URLs and scripts, and in base64 without a header, as in `JWT_PRIVATE_KEY=MII...` or a Kubernetes Secret. A text with a key in it, such as a WireGuard configuration, a JSON Web Key or a settings file, is also read when it is one string of base64. `--history` reads the binary files of the history as well, up to 1 MiB each: larger ones are left out and counted as "over 1024 KiB". A key store has the rule `private-key-store`; put the path of a store that is only for tests in `.ceviora-credentials-ignore`. The fingerprint of a binary key is made from its path and kind, not from its content: once it is ignored, another key at the same path is not reported either. Among the forms that are not found: OpenVPN and minisign keys, keys written as hex, keys in an archive or compressed file, keys in a file whose extension says that it is something else (`.bin`, `.png`), UTF-16 text without a byte order mark, and UTF-16 text in the history. A key in a text whose base64 is wrapped into lines, as `base64` writes it without `-w 0`, can be missed: decode such a file and scan the result. A file that begins with the PEM header of a key or a certificate is found also when its base64 is wrapped.
+Private keys are found in the forms that `ssh-keygen`, `openssl`, `gpg`, PuTTYgen, `age-keygen` and `wg genkey` write, and as a JSON Web Key, with or without a passphrase. They are found as files, also binary ones (`.der`, OpenPGP) and in key stores (`.p12`, `.jks`, `.jceks`), in strings of source code, JSON, URLs and scripts, and in base64 without a header, as in `JWT_PRIVATE_KEY=MII...` or a Kubernetes Secret. A text with a key in it, such as a WireGuard configuration, a JSON Web Key or a settings file, is also read when it is one string of base64. `--history` reads the binary files of the history as well, up to 1 MiB each: larger ones are left out and counted as "over 1024 KiB". A key store has the rule `private-key-store`; put the path of a store that is only for tests in `.ceviora-credentials-ignore`. The fingerprint of a binary key is made from its path and kind, not from its content: once it is ignored, another key at the same path is not reported either. Among the forms that are not found: OpenVPN and minisign keys, keys written as hex, keys in an archive or compressed file, keys in a file whose extension says that it is something else (`.bin`, `.png`), UTF-16 text without a byte order mark, and UTF-16 text in the history. Also missed: a key that a script writes with `echo` without quotes, or with all its `echo` commands on one line, and a key on one line of HTML with only `<br>` between its parts. A key in a text whose base64 is wrapped into lines, as `base64` writes it without `-w 0`, can be missed: decode such a file and scan the result. A file that begins with the PEM header of a key or a certificate is found also when its base64 is wrapped.
 
 ### `ceviora-vendors`
 
@@ -222,7 +222,7 @@ Which npm packages count as private:
 
 ### Without a server
 
-Two checks that send nothing and need no secret. Replace each `<40-character commit SHA>` with a commit you have reviewed. The integrity is the one of the version in `CEVIORA_CLI_VERSION`: check that it is the value in the [release notes](https://github.com/ceviora/ceviora/releases). The example still names 0.2.3, which misses some private keys (see [Try it](#try-it)): use 0.2.4 or later, with its integrity from the release notes.
+Two checks that send nothing and need no secret. Replace each `<40-character commit SHA>` with a commit you have reviewed. The integrity is the one of the version in `CEVIORA_CLI_VERSION`: check that it is the value in the [release notes](https://github.com/ceviora/ceviora/releases):
 
 ```yaml
 name: ceviora
@@ -235,8 +235,8 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.3'
-  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
+  CEVIORA_CLI_VERSION: '0.2.4'
+  CEVIORA_CLI_INTEGRITY: 'sha512-6kQcqZxiF+J7KkS9oc7tg94xqOkzTgr9/AgKJjxhD816yFRsKXkkMbTgz6yfzJ5hpOOESYtODQZLNDPNOZuG5g=='
 
 jobs:
   ceviora:
@@ -272,7 +272,7 @@ jobs:
 
 ### With a Ceviora server
 
-This one adds the dependency check, and GitHub Issues for what is found. It still names 0.2.3 as well, which misses some private keys: use 0.2.4 or later, with its integrity from the release notes.
+This one adds the dependency check, and GitHub Issues for what is found.
 
 Rules this example follows:
 
@@ -296,9 +296,9 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.3'
+  CEVIORA_CLI_VERSION: '0.2.4'
   # recorded when you reviewed that version (release notes, or computed from a tarball you inspected)
-  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
+  CEVIORA_CLI_INTEGRITY: 'sha512-6kQcqZxiF+J7KkS9oc7tg94xqOkzTgr9/AgKJjxhD816yFRsKXkkMbTgz6yfzJ5hpOOESYtODQZLNDPNOZuG5g=='
 
 jobs:
   ceviora:

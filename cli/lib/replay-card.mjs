@@ -904,7 +904,7 @@ function buildVerification(classified, scope, incident, inv) {
  * The variants that a definition sets to be careful, not because a source says so for this incident. The definition says
  * it in `unverified`: "variants.<name> is true as a precaution", or that it is an assumption.
  */
-const precautionsOf = incident =>
+export const precautionsOf = incident =>
   Object.keys(ABILITIES).filter(
     name =>
       incident.variants[name] &&

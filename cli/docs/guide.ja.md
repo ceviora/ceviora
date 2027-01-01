@@ -155,7 +155,7 @@ ceviora-credentials [--path .] [--history] [--entropy] [--format text|json|sarif
 
 既定で出力するのは件数とルール ID だけです。パスと行番号の表示には `--show-details` が必要です（`--public` とは併用できません）。SARIF 形式のレポートには常にパスと行番号が含まれます（`--out` が必須で、`--public` を付けると拒否されます）。シークレットの値・値の一部・ハッシュ・シークレットを含む行の内容は出力しません。
 
-検出できる秘密鍵は、`ssh-keygen`・`openssl`・`gpg`・PuTTYgen・`age-keygen`・`wg genkey` が出力する形式と JSON Web Key です。パスフレーズの有無は問いません。鍵のファイルはバイナリ（`.der`・OpenPGP）やキーストア（`.p12`・`.jks`・`.jceks`）も調べます。ソースコード・JSON・URL・スクリプトの文字列に埋め込まれた鍵も検出します。`JWT_PRIVATE_KEY=MII...` や Kubernetes の Secret のような、ヘッダーのない base64 の鍵も対象です。WireGuard の設定・JSON Web Key・設定ファイルなど、鍵を含むテキスト全体を 1 つの base64 文字列にしたものも読み取ります。`--history` は履歴にあるバイナリファイルも 1 つ 1 MiB まで読み取ります。それより大きいファイルは対象外で、「over 1024 KiB」の件数に含めます。キーストアのルール ID は `private-key-store` です。テスト専用のキーストアは、パスを `.ceviora-credentials-ignore` に書くと除外できます。バイナリの鍵の fingerprint は、内容ではなくパスと種類から作ります。一度除外すると、同じパスに別の鍵を置いても報告しません。検出できない形式もあります。たとえば OpenVPN と minisign の鍵、16 進数表記の鍵、アーカイブや圧縮ファイルの中の鍵、別の種類を示す拡張子（`.bin`・`.png` など）のファイルに入った鍵、BOM のない UTF-16 のテキスト、履歴にある UTF-16 のテキストです。鍵を含むテキストの base64 が `-w 0` を付けない `base64` の出力のように複数行に折り返されていると、検出できないことがあります。ただし元のファイルが鍵か証明書の PEM ヘッダーで始まる場合は、折り返しがあっても検出します。折り返しのために検出できないファイルは、デコードした結果をスキャンしてください。
+検出できる秘密鍵は、`ssh-keygen`・`openssl`・`gpg`・PuTTYgen・`age-keygen`・`wg genkey` が出力する形式と JSON Web Key です。パスフレーズの有無は問いません。鍵のファイルはバイナリ（`.der`・OpenPGP）やキーストア（`.p12`・`.jks`・`.jceks`）も調べます。ソースコード・JSON・URL・スクリプトの文字列に埋め込まれた鍵も検出します。`JWT_PRIVATE_KEY=MII...` や Kubernetes の Secret のような、ヘッダーのない base64 の鍵も対象です。WireGuard の設定・JSON Web Key・設定ファイルなど、鍵を含むテキスト全体を 1 つの base64 文字列にしたものも読み取ります。`--history` は履歴にあるバイナリファイルも 1 つ 1 MiB まで読み取ります。それより大きいファイルは対象外で、「over 1024 KiB」の件数に含めます。キーストアのルール ID は `private-key-store` です。テスト専用のキーストアは、パスを `.ceviora-credentials-ignore` に書くと除外できます。バイナリの鍵の fingerprint は、内容ではなくパスと種類から作ります。一度除外すると、同じパスに別の鍵を置いても報告しません。検出できない形式もあります。たとえば OpenVPN と minisign の鍵、16 進数表記の鍵、アーカイブや圧縮ファイルの中の鍵、別の種類を示す拡張子（`.bin`・`.png` など）のファイルに入った鍵、BOM のない UTF-16 のテキスト、履歴にある UTF-16 のテキストです。スクリプトが `echo` で書き出す鍵は、引用符がない場合やすべての `echo` が 1 行に並んでいる場合に検出できません。HTML の 1 行に `<br>` だけで区切って書かれた鍵も検出できません。鍵を含むテキストの base64 が `-w 0` を付けない `base64` の出力のように複数行に折り返されていると、検出できないことがあります。ただし元のファイルが鍵か証明書の PEM ヘッダーで始まる場合は、折り返しがあっても検出します。折り返しのために検出できないファイルは、デコードした結果をスキャンしてください。
 
 ### `ceviora-vendors`
 
@@ -238,7 +238,7 @@ ceviora-replay card --collection collection.json --incident <id>
 
 ### サーバーを使わない場合
 
-何も送信せずシークレットも必要としない 2 つの検査です。`<40-character commit SHA>` はそれぞれ自分で確認したコミットの SHA（40 桁）に置き換えてください。integrity は `CEVIORA_CLI_VERSION` のバージョンの値です。[リリースノート](https://github.com/ceviora/ceviora/releases)の値と同じことを確かめてください。例のバージョンは 0.2.3 のままです。0.2.3 は一部の秘密鍵を見逃します（[試す](#試す)を参照）。バージョンを 0.2.4 以降に書き換え、integrity もリリースノートにあるそのバージョンの値に書き換えてください。
+何も送信せずシークレットも必要としない 2 つの検査です。`<40-character commit SHA>` はそれぞれ自分で確認したコミットの SHA（40 桁）に置き換えてください。integrity は `CEVIORA_CLI_VERSION` のバージョンの値です。[リリースノート](https://github.com/ceviora/ceviora/releases)の値と同じことを確かめてください。
 
 ```yaml
 name: ceviora
@@ -251,8 +251,8 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.3'
-  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
+  CEVIORA_CLI_VERSION: '0.2.4'
+  CEVIORA_CLI_INTEGRITY: 'sha512-6kQcqZxiF+J7KkS9oc7tg94xqOkzTgr9/AgKJjxhD816yFRsKXkkMbTgz6yfzJ5hpOOESYtODQZLNDPNOZuG5g=='
 
 jobs:
   ceviora:
@@ -288,7 +288,7 @@ jobs:
 
 ### Ceviora のサーバーを使う場合
 
-依存パッケージの照合と、検出結果からの GitHub Issue の作成を加えた例です。この例のバージョンも 0.2.3 のままで、一部の秘密鍵を見逃します。バージョンを 0.2.4 以降に書き換え、integrity もリリースノートにあるそのバージョンの値に書き換えてください。
+依存パッケージの照合と、検出結果からの GitHub Issue の作成を加えた例です。
 
 この例は次の方針で書いています。
 
@@ -312,9 +312,9 @@ permissions:
   contents: read
 
 env:
-  CEVIORA_CLI_VERSION: '0.2.3'
+  CEVIORA_CLI_VERSION: '0.2.4'
   # そのバージョンを確認したときに記録した値（リリースノートの値か、中身を確認した tarball から計算した値）
-  CEVIORA_CLI_INTEGRITY: 'sha512-W27rt9dPyZsnn/kJ/Ca7niAZLCMr/pUmv9aLRoOgENBeWWMrL6hnaxJlQXcy03d1gakEcI55uzpOSl4uBOn7vg=='
+  CEVIORA_CLI_INTEGRITY: 'sha512-6kQcqZxiF+J7KkS9oc7tg94xqOkzTgr9/AgKJjxhD816yFRsKXkkMbTgz6yfzJ5hpOOESYtODQZLNDPNOZuG5g=='
 
 jobs:
   ceviora:

@@ -20,6 +20,7 @@
     "build:cli": "node scripts/build-cli.mjs",
     "replay:osv": "node scripts/replay-incident-from-osv.mjs",
     "incidents:candidates": "node scripts/incident-candidates.mjs",
+    "incidents:index": "node scripts/incident-index.mjs",
     "incidents:verify": "node scripts/incident-verify.mjs",
     "workflow:fingerprint": "node scripts/workflow-fingerprint.mjs",
     "start": "NODE_ENV=production node dist/server.js",

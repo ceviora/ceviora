@@ -15,7 +15,7 @@
 [Node.js](https://nodejs.org/) 22・24・26（各系列の最新版）のいずれかを用意して空のディレクトリで実行します。
 
 ```sh
-npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.3 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
+npm install --prefix ./ceviora-cli --ignore-scripts --registry=https://registry.npmjs.org/ @ceviora/cli@0.2.4 && ./ceviora-cli/node_modules/.bin/ceviora-replay demo
 ```
 
 架空のリポジトリを調べた結果が表示されます。デモは何も送信せず、トークンも不要です。
