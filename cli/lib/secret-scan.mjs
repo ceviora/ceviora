@@ -1297,8 +1297,8 @@ const USAGE = `Usage: ceviora-credentials [options]
   --out <file>        write the report to a file instead of stdout
   --baseline <file>   known fingerprints that are not reported (JSON list or one per line)
 
-Exit codes: 0 no secrets, 1 secrets found, 2 the scan could not be made or is incomplete (an unreadable file, a file
-over 1 MiB, a shallow history, git failing). An incomplete run writes no json.
+Exit codes: 0 no secrets found, 1 secrets found, 2 the scan could not be made or is incomplete (an unreadable file, a
+file over 1 MiB, a shallow history, git failing). An incomplete run writes no json.
 Suppress: \`ceviora-credentials-ignore\` on a line (or \`ceviora-credentials-ignore-next-line\` on the line before), or
 globs / fingerprints in ${IGNORE_FILE}.
 Nothing is sent anywhere. Secret values, parts of them, their hashes and the lines they are on are never printed.

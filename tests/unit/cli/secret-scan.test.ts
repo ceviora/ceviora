@@ -53,41 +53,58 @@ function random(length: number, alphabet = B62): string {
   const bytes = randomBytes(length);
   return Array.from(bytes, b => alphabet[b % alphabet.length]).join('');
 }
-function varied(length: number, alphabet = B62): string {
-  for (;;) {
-    const value = random(length, alphabet);
-    if (/[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value))
-      return value;
-  }
-}
-const github = (kind = 'p') => {
-  const entropy = varied(30);
-  return `gh${kind}_${entropy}${base62Checksum(entropy)}`;
-};
-const npm = () => {
-  const entropy = varied(30);
-  return ['npm', '_'].join('') + entropy + base62Checksum(entropy);
-};
-// A random value that reads as an example (it holds "fake", "todo", "xxxx", ...) is dropped by the scan: draw again, so
-// a fixture never depends on the draw
+/**
+ * A random value holds "fake" or "todo", or a run that reads as filler, about once in 10,000 draws. The scan drops as an
+ * example a value that no checksum verifies (a token whose checksum verifies is kept whatever it holds): draw again, so
+ * that a test fails for the code alone. A rule that took every value for an example would loop here: stop and say so.
+ */
 function notExample(draw: () => string): string {
-  for (;;) {
+  for (let i = 0; i < 100; i++) {
     const value = draw();
     if (!placeholderReason(value)) return value;
   }
+  throw new Error('100 random values in a row read as examples');
 }
+function varied(length: number, alphabet = B62): string {
+  return notExample(() => {
+    for (;;) {
+      const value = random(length, alphabet);
+      if (/[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value))
+        return value;
+    }
+  });
+}
+const github = (kind = 'p') =>
+  notExample(() => {
+    const entropy = varied(30);
+    return `gh${kind}_${entropy}${base62Checksum(entropy)}`;
+  });
+const npm = () =>
+  notExample(() => {
+    const entropy = varied(30);
+    return ['npm', '_'].join('') + entropy + base62Checksum(entropy);
+  });
 const awsKeyId = (prefix = 'AK') =>
   `${prefix}IA${notExample(() => random(16, UPPER_DIGITS))}`;
-const awsSecret = () => varied(40, BASE64);
-const stripe = () => ['sk', 'live', varied(32)].join('_');
+const awsSecret = () => notExample(() => varied(40, BASE64));
+const stripe = () => notExample(() => ['sk', 'live', varied(32)].join('_'));
 const slack = (kind = 'b') =>
-  `xox${kind}-${random(12, DIGITS)}-${random(13, DIGITS)}-${varied(24)}`;
+  notExample(
+    () => `xox${kind}-${random(12, DIGITS)}-${random(13, DIGITS)}-${varied(24)}`
+  );
 const webhook = () =>
-  `https://hooks.${['slack', 'com'].join('.')}/services/T${random(9, UPPER_DIGITS)}/B${random(9, UPPER_DIGITS)}/${varied(24)}`;
+  notExample(
+    () =>
+      `https://hooks.${['slack', 'com'].join('.')}/services/T${random(9, UPPER_DIGITS)}/B${random(9, UPPER_DIGITS)}/${varied(24)}`
+  );
 const b64url = (value: object) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
-const jwt = () =>
-  `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: random(8), iat: 1 })}.${notExample(() => random(43))}`;
+// the whole token: the base64 of a random payload can spell "fake" too
+const jwt = (claims = () => ({ sub: random(8), iat: 1 }) as object) =>
+  notExample(
+    () =>
+      `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(claims())}.${random(43)}`
+  );
 const BEGIN = ['-----BEGIN', 'PRIVATE KEY-----'];
 const pemHeader = (kind = '') =>
   [BEGIN[0], kind, BEGIN[1]].filter(Boolean).join(' ');
@@ -117,15 +134,19 @@ describe('rules: what matches and what does not', () => {
   });
 
   it('a GitHub-shaped token with a wrong checksum is still reported: one severity lower, marked unverified', () => {
-    const good = github();
-    const bad = `${good.slice(0, -1)}${good.endsWith('A') ? 'B' : 'A'}`;
+    const [good, bad] = notExample(() => {
+      const token = github();
+      const other = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
+      return placeholderReason(other) ? 'fake' : `${token} ${other}`;
+    }).split(' ');
     const [found] = scan([`token: ${bad}`]);
     expect(found).toMatchObject({
       ruleId: 'github-token',
       severity: 'high',
       unverified: true,
     });
-    expect(scan([`token: ghp_${random(36).toLowerCase()}`])[0]).toMatchObject({
+    const lower = notExample(() => `ghp_${random(36).toLowerCase()}`);
+    expect(scan([`token: ${lower}`])[0]).toMatchObject({
       severity: 'high',
       unverified: true,
     });
@@ -138,12 +159,13 @@ describe('rules: what matches and what does not', () => {
   it('shows unverified in every output format', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ceviora-secrets-'));
     try {
-      const entropy = varied(30);
-      const wrong = base62Checksum(entropy) === 'AAAAAA' ? 'BBBBBB' : 'AAAAAA';
-      writeFileSync(
-        join(dir, 'a.env'),
-        `T=ghp_${entropy}${wrong}\nU=${github()}\n`
-      );
+      const unverified = notExample(() => {
+        const entropy = varied(30);
+        const wrong =
+          base62Checksum(entropy) === 'AAAAAA' ? 'BBBBBB' : 'AAAAAA';
+        return `ghp_${entropy}${wrong}`;
+      });
+      writeFileSync(join(dir, 'a.env'), `T=${unverified}\nU=${github()}\n`);
       const out: Record<string, string> = {};
       for (const [name, argv] of Object.entries({
         text: ['--show-details'],
@@ -181,7 +203,9 @@ describe('rules: what matches and what does not', () => {
   });
 
   it('GitHub fine-grained PAT by shape', () => {
-    const pat = ['github', 'pat', random(22), random(59)].join('_');
+    const pat = notExample(() =>
+      ['github', 'pat', random(22), random(59)].join('_')
+    );
     expect(idsOf([`export GH=${pat}`])).toEqual(['github-fine-grained-pat']);
     expect(idsOf([`export GH=github_pat_${random(10)}`])).toEqual([]);
   });
@@ -193,9 +217,10 @@ describe('rules: what matches and what does not', () => {
       severity: 'critical',
       unverified: false,
     });
-    const [bad] = scan([
-      `//registry.npmjs.org/:_authToken=${['npm', '_'].join('')}${varied(36)}`,
-    ]);
+    const unverified = notExample(
+      () => `${['npm', '_'].join('')}${varied(36)}`
+    );
+    const [bad] = scan([`//registry.npmjs.org/:_authToken=${unverified}`]);
     expect(bad).toMatchObject({
       ruleId: 'npm-token',
       severity: 'high',
@@ -342,7 +367,12 @@ describe('examples and fixtures are not reported', () => {
     ]) {
       expect(placeholderReason(value), value).not.toBeNull();
     }
-    expect(placeholderReason(varied(36))).toBeNull();
+    // not random: a random value reads as an example about once in 10,000 draws
+    expect(
+      placeholderReason(
+        ['q7Rk2Lm9', 'Xw4Tz8Bv', '3Nc6Hd1J', 'f5Gs0PyA'].join('')
+      )
+    ).toBeNull();
     expect(placeholderReason(varied(20), '<', '>')).toBe('angle brackets');
   });
 
@@ -1255,9 +1285,13 @@ describe('audit fixes', () => {
     });
 
     it('SEC-12: Slack app-level and rotating tokens', () => {
-      const tail = `${random(12, DIGITS)}-${random(10, DIGITS)}-${varied(24)}`;
+      const slackTail = (prefix: string) =>
+        notExample(
+          () =>
+            `${prefix}-${random(12, DIGITS)}-${random(10, DIGITS)}-${varied(24)}`
+        );
       for (const prefix of ['xapp-1', 'xoxe.xoxp-1', 'xoxe-1', 'xoxe.xoxb-1'])
-        expect(idsOf([`SLACK=${prefix}-${tail}`]), prefix).toEqual([
+        expect(idsOf([`SLACK=${slackTail(prefix)}`]), prefix).toEqual([
           'slack-token',
         ]);
     });
@@ -1450,8 +1484,7 @@ describe('re-audit fixes', () => {
   });
 
   it('PTL-3b: a JWT that crosses a window edge is found', () => {
-    const claims = b64url({ sub: random(8), pad: random(420) });
-    const token = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${claims}.${random(43)}`;
+    const token = jwt(() => ({ sub: random(8), pad: random(420) }));
     expect(token.length).toBeGreaterThan(600);
     for (const offset of [19_000, 19_700, 19_800, 19_950, 31_500, 31_700]) {
       const line = `${' '.repeat(offset)}t = ${token}`;

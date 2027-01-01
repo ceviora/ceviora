@@ -44,19 +44,20 @@ export function sourceKind(url) {
   if (owner === undefined) return name;
   if (repo === undefined) return 'organization';
   if (page === 'security' && sub === 'advisories') return 'advisory';
-  return ON_GITHUB[page] ?? 'repository';
+  return Object.hasOwn(ON_GITHUB, page ?? '') ? ON_GITHUB[page] : 'repository';
 }
 
 /**
  * What the definition matches a run with, as `judgeAction` of replay-card.mjs does for an action: every tag and branch
- * (`mutableRefsAffected`), or only the ones it names in `refs`. Only a campaign on npm has a list of versions; a kind
+ * (`mutableRefsAffected`), or only the ones it names in `refs`; with neither, only the commits it lists. Only a campaign on npm has a list of versions; a kind
  * that has none (a vendor) is not shown as if it had one.
  */
 function versionsOf({ kind, match }) {
   if (kind === 'npm-campaign')
     return match.partial === true ? 'partial' : 'unmarked';
   if (kind !== 'action') return 'none';
-  return match.action.mutableRefsAffected === true ? 'allRefs' : 'namedRefs';
+  if (match.action.mutableRefsAffected === true) return 'allRefs';
+  return (match.action.refs ?? []).length > 0 ? 'namedRefs' : 'commitsOnly';
 }
 
 /** @returns the definitions that ship, by id, and the template of a drill apart from them */
@@ -145,7 +146,8 @@ const WORDS = {
       partial: 'may be incomplete',
       unmarked: 'not marked incomplete',
       allRefs: 'every tag and branch (an action)',
-      namedRefs: 'the named tags only (an action)',
+      namedRefs: 'the named tags or branches only (an action)',
+      commitsOnly: 'the listed commits only (an action)',
       none: 'no list',
     },
     source: {
@@ -168,7 +170,7 @@ const WORDS = {
     legendItems: [
       '**Period**: the time in which a run could have used the malicious version, with a margin. Runs in it are the ones to look at. Where a malicious version can still be installed, runs after the period count too: the steps of that definition say so (`--until`).',
       `**Runs kept until (at most)**: the end of the period plus ${RUN_DAYS} days. That is the longest that GitHub keeps the runs of a private repository; the default, and the most for a public one, is 90 days. After that date the history of the runs in the period, which \`ceviora-replay\` reads, is gone everywhere.`,
-      '**Versions**: "may be incomplete" is `match.partial` of the definition. "Not marked incomplete" says only that this mark is absent: the list is what the sources gave, it is no promise that no version is missing, and `unverified` says what is known to have been left out, not always by name. A GitHub Action has no list of versions: a run in the period is matched by the tag or branch that it uses, either every one or only those that the definition names in `refs`, as the table says. A run pinned to a commit is matched only when the definition lists that commit (`maliciousShas`); any other pinned commit is reported as safe. With "the named tags only", a run on another tag or branch is not matched, and that does not say that it was safe. `unverified` says what is not known, such as other tags or the malicious commits.',
+      '**Versions**: "may be incomplete" is `match.partial` of the definition. "Not marked incomplete" says only that this mark is absent: the list is what the sources gave, it is no promise that no version is missing, and `unverified` says what is known to have been left out, not always by name. A GitHub Action has no list of versions: a run in the period is matched by the tag or branch that it uses, either every one or only those that the definition names in `refs`, as the table says. A run pinned to a commit is matched only when the definition lists that commit (`maliciousShas`); any other pinned commit is reported as safe, which is no proof that it was safe where the definition lists no commit or not all of them. With "the named tags or branches only", a run on another tag or branch is not matched, and that does not say that it was safe. `unverified` says what is not known, such as other tags or the malicious commits.',
       '**Sources**: named by the address only: OSV, the npm registry, the GitHub Advisory Database, on GitHub the advisory of a repository, an issue, a pull request, a discussion, an organization or a repository (another page of it), the site of a maintainer, or the host. The name says where a page is, not who wrote it: an issue or an advisory can be that of another project hit by the same attack, and can hold the analysis of a third party. It does not say that the owner of a package made a statement; where none was found, `unverified` says so. The number of advisory ids is that of `advisories`.',
       '**Sources read**: the oldest `retrievedAt` of the sources, and the newest when it differs. No definition has a date of a later review.',
       '**Not verified**: the number of lines in `unverified`. "As a precaution" counts the abilities of the malicious code that the definition assumes without a source for this incident: the ones that the card marks as assumed.',
@@ -201,7 +203,8 @@ const WORDS = {
       partial: '不完全な可能性あり',
       unmarked: '不完全の印なし',
       allRefs: 'すべてのタグとブランチ（Action）',
-      namedRefs: '記載したタグだけ（Action）',
+      namedRefs: '記載したタグやブランチだけ（Action）',
+      commitsOnly: '記載したコミットだけ（Action）',
       none: '一覧なし',
     },
     source: {
@@ -224,7 +227,7 @@ const WORDS = {
     legendItems: [
       '**期間**: 悪意のあるバージョンが実行で使われた可能性のある期間です。余裕を持たせて設定しています。この期間の実行を調査してください。悪意のあるバージョンをインストールできる状態が続いている事案では、期間より後の実行も調査の対象です。該当する定義の手順にその旨を記載しています（`--until`）。',
       `**実行履歴の保持期限（最長）**: 期間の終わりに ${RUN_DAYS} 日を加えた日です。${RUN_DAYS} 日は GitHub が非公開リポジトリの実行履歴を保持する最長の日数です。既定は 90 日で、公開リポジトリでは 90 日が上限です。保持期限を過ぎると期間内の実行の履歴はどのリポジトリにも残っていません。\`ceviora-replay\` が読み取るのはこの履歴です。`,
-      '**バージョンの一覧**: 「不完全な可能性あり」は定義の `match.partial` が `true` であることを示します。「不完全の印なし」はこの印が付いていないことだけを示します。一覧は出典から得られた範囲の内容で、漏れが無いことを保証するものではありません。除外したことが分かっているものは `unverified` に記載していますが、個別の名前を挙げていない場合もあります。GitHub Action の定義にはバージョンの一覧がありません。期間内の実行は、使っているタグやブランチで照合します。対象がすべてのタグとブランチか、定義の `refs` に記載した名前だけかは表に示しています。コミットに固定した実行が該当するのは、そのコミットが定義の `maliciousShas` にある場合だけです。ほかのコミットに固定した実行は safe と表示されます。「記載したタグだけ（Action）」の定義では、ほかのタグやブランチを使った実行は照合されません。照合されなかった実行が安全だったという意味ではありません。ほかのタグや悪意のあるコミットなど、分かっていない点は `unverified` に記載しています。',
+      '**バージョンの一覧**: 「不完全な可能性あり」は定義の `match.partial` が `true` であることを示します。「不完全の印なし」はこの印が付いていないことだけを示します。一覧は出典から得られた範囲の内容で、漏れが無いことを保証するものではありません。除外したことが分かっているものは `unverified` に記載していますが、個別の名前を挙げていない場合もあります。GitHub Action の定義にはバージョンの一覧がありません。期間内の実行は、使っているタグやブランチで照合します。対象がすべてのタグとブランチか、定義の `refs` に記載した名前だけかは表に示しています。コミットに固定した実行が該当するのは、そのコミットが定義の `maliciousShas` にある場合だけです。ほかのコミットに固定した実行は safe と表示されますが、定義にコミットの記載が無い場合や記載がすべてではない場合は、安全だったという意味ではありません。「記載したタグやブランチだけ（Action）」の定義では、ほかのタグやブランチを使った実行は照合されません。照合されなかった実行が安全だったという意味ではありません。ほかのタグや悪意のあるコミットなど、分かっていない点は `unverified` に記載しています。',
       '**出典**: URL だけで分類した名前です。分類は OSV・npm registry・GitHub Advisory Database・メンテナーのサイトと、GitHub 上のリポジトリアドバイザリ・Issue・プルリクエスト・Discussion・organization・リポジトリ（そのほかのページ）です。どれにも当てはまらない出典はホスト名で示します。名前から分かるのはページの場所だけで、誰が書いたかは分かりません。Issue やアドバイザリには、同じ攻撃を受けた別のプロジェクトのものや第三者の分析を含むものもあります。パッケージの開発元による公表の有無も、この名前からは判断できません。公表が見つからなかった場合は `unverified` にその旨を記載しています。アドバイザリ ID の件数は `advisories` の件数です。',
       '**出典の閲覧日**: 出典の `retrievedAt` のうち最も古い日です。最も新しい日が異なる場合はその日も示します。後日見直した日付はどの定義にも記録していません。',
       '**未検証の項目**: `unverified` の行数です。「予防的な想定」は、悪意のあるコードが持つと定義で仮定した機能の数です。仮定した機能には、この事案についての出典がありません。カードに「assumed as a precaution」と表示される機能と同じです。',

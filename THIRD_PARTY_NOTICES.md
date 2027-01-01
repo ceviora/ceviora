@@ -68,7 +68,7 @@ The incident definitions list package names, versions, commit identifiers and ti
 the GitHub Advisory Database (CC-BY-4.0, `https://github.com/github/advisory-database`) and the OpenSSF Malicious Packages
 repository (Apache-2.0, `https://github.com/ossf/malicious-packages`), both also through OSV.dev, the metadata of the npm
 registry, the public notices of the affected projects and companies, reports of
-third parties in issues that the affected project answered, and the notice of a government agency (CISA). They are extracted and reformatted; no advisory text is copied. The sources do not endorse this project.
+third parties in issues that a maintainer or contributor answered (of the affected project, or of another project hit by the same attack), and the notice of a government agency (CISA). They are extracted and reformatted; no advisory text is copied. The sources do not endorse this project.
 
 ## CVSS v4.0 calculator (FIRST)
 

@@ -79,11 +79,16 @@ const make = {
   ecdsa: () => generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey,
   rsa: () => generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey,
 };
-/** A random first line can hold "fake" or "todo" and is then dropped as an example: draw again. */
+/**
+ * The first 70 characters of a random body can hold "fake" or "todo". A whole key is found all the same (its length
+ * agrees with what it declares); a key whose body a test breaks is then dropped as an example: draw again. The body,
+ * not its first line: a line can be shorter than what is looked at.
+ */
 function drawn(draw: () => string[], skip = 0): string[] {
   for (;;) {
     const lines = draw();
-    if (!placeholderReason(lines[1]!.slice(skip))) return lines;
+    const body = lines.slice(1, -1).join('');
+    if (!placeholderReason(body.slice(skip, 70))) return lines;
   }
 }
 const opensshLines = (kind: keyof typeof make, width = 70) =>
@@ -138,7 +143,11 @@ describe('private keys as the tools write them', () => {
   it.each(['aes256-ctr', 'aes256-gcm@openssh.com'])(
     'OpenSSH format with a passphrase: %s',
     cipher => {
-      const salt = field(Buffer.concat([field(randomBytes(16)), uint32(16)]));
+      // not random, so that the fixture is the same on every run (the salt is within the first 70 characters)
+      const bytes = Buffer.from(
+        Array.from({ length: 16 }, (_, i) => i * 37 + 11)
+      );
+      const salt = field(Buffer.concat([field(bytes), uint32(16)]));
       const key = Buffer.concat([
         Buffer.from('openssh-key-v1\0'),
         ...[cipher, 'bcrypt', salt].map(field),
